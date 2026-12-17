@@ -51,7 +51,36 @@ Two ideas remain outside the dashboard MVP. Neither has an assigned release.
 
 ### 5. How much effort and access can we ask for?
 
-Consider a user who declines SMS access or has to correct an unclear transaction. What should still work?
+#### 5.1 SMS access
+
+**Open.** Automatic SMS import requires permission. If someone declines, should the dashboard remain available with manual entry and file imports, or should setup stop?
+
+#### 5.2 Account setup
+
+Users create bank accounts manually because messages may lack enough information to identify each account reliably. We still need to decide how much SMS history to scan and how to handle ambiguous matches.
+
+#### 5.3 Categorization and migration
+
+Users can create categories and should be able to bring records from another app. Supported formats and release timing are open.
+
+- With little history, prompt users through notifications and keep uncategorized transactions easy to review on the home screen.
+- Learn from confirmed labels and corrections. Suggest a category when uncertain and work toward automatic categorization when reliable.
+- Ask users to confirm recurring patterns, such as whether similar early morning purchases are usually bread. Test whether users find these prompts helpful.
+- Explore matching merchant confirmation messages to bank transactions. A thank-you message alone cannot establish which transaction it belongs to.
+
+#### 5.4 Corrections and reconciliation
+
+Users can add and edit purchases manually and reconcile balances. Preserve the reconciliation history. A proposed reporting rule is to record unexplained balance differences separately until the user identifies the cause.
+
+#### 5.5 Sign-in and offline use
+
+Sign-in is required and the dashboard must work offline. Whether the first launch requires internet access and what purpose the account serves remain open.
+
+#### Ideas beyond the dashboard
+
+Start installment tracking with user-defined schedules and separate payment confirmations. Provider templates can follow if they save enough effort.
+
+Explore letting users describe a calculator in everyday language and save it for reuse. One design to test is for AI to propose inputs and formulas using built-in operations. Users could inspect a worked example before saving. This idea is outside the MVP.
 
 ### 6. Which features earn a place in the first release?
 
@@ -63,4 +92,4 @@ Choose one observable behavior, a target, and a time frame for an early trial.
 
 ## Decisions
 
-Our working vision is to help salaried employees understand their finances across accounts and decide what they can afford. The dashboard comes first, followed by spending assistance and then financial planning. Access requirements, release criteria, and trial goals remain open. Once we agree on them, we’ll investigate the underlying problems with potential users.
+Our working vision is to help salaried employees understand their finances across accounts and decide what they can afford. The dashboard comes first, followed by spending assistance and then financial planning. SMS refusal, initial sign-in, release criteria, and trial goals remain open. Once we agree on them, we’ll investigate the underlying problems with potential users.
