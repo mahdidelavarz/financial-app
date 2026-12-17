@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Account decisions agreed. Transaction types and fields remain open. No implementation yet.
+**Status** — Requirements agreed (Q1–Q9). Technical design proposed. No implementation yet.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -22,6 +22,8 @@
 
 ## Manual transaction decisions
 
+- **Q5 · Types.** Income increases the balance. Expense decreases it. Adjustment corrects the balance in either direction and stays separate from income and expenses.
+- **Q6 · Fields.** Require account, amount, type, date and time. Title and description are optional. Defer categories and attachments.
 - **Q7 · Corrections.** Allow edits, soft deletion and restoration. Preserve previous values in an internal audit history. Recalculate the affected account balance after each change.
 - **Q8 · Opening balance.** Reject manual entries and edits dated before the opening balance timestamp. Explain the earliest permitted date and time. This prevents counting a purchase already reflected in the opening balance twice. Decide how to handle older SMS records separately in M2.
 - **Q9 · Calendar.** Display Jalali dates by default.
@@ -46,10 +48,17 @@ Use fictional amounts in toman.
 - After step 4, delete the corrected purchase. Verify the balance returns to 1,000,000 toman. Restore it once and verify 900,000. Confirm the original amount, correction, deletion and restoration remain traceable.
 - With an opening balance set at 15:00, reject a new purchase at 14:59 on the same day. Accept one at 15:00. Reject an edit moving it to 14:59 without changing the saved purchase or balance.
 - Verify that the account and transaction screens show Jalali dates on first use.
+- Save an expense without a title or description. Verify that a missing required value prevents saving.
+- Starting at 1,000,000 toman, record 200,000 income, 50,000 expense, a downward adjustment of 30,000 and an upward adjustment of 10,000. Verify a balance of 1,130,000, income of 200,000 and expenses of 50,000.
 
-## Open decisions
+## Proposed technical design
 
-- **Q5** — Which transaction types belong in M1?
-- **Q6** — Which fields are required, optional or deferred?
+**Start here.** Write the balance and opening timestamp tests in plain Kotlin before wiring up Room or Compose.
+
+1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
+2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.
+3. **Balance** equals the opening amount plus the signed changes of all active entries. Derive it from the ledger to avoid keeping a second mutable total in sync.
+4. **Audit history** stores each change with the entry ID, operation, time and previous and new values. Write the entry and audit event in one Room transaction. Verify that a failed audit write rolls back the entry change.
+5. **UI** shows the selected account and balance, opens the entry form and previews a negative result before saving. A cancelled warning leaves both the ledger and history unchanged.
 
 [Back to the dashboard plan](README.md)
