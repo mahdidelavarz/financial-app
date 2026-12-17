@@ -63,7 +63,7 @@ Users create bank accounts manually because messages may lack enough information
 
 Users can create categories and should be able to bring records from another app. Supported formats and release timing are open.
 
-- With little history, prompt users through notifications and keep uncategorized transactions easy to review on the home screen.
+- Initially, let users categorize a purchase directly from its notification without opening the app. Improve the choices as users confirm labels. Once patterns are reliable, notify only for unknown purchases. Keep unresolved items on the home screen.
 - Learn from confirmed labels and corrections. Suggest a category when uncertain and work toward automatic categorization when reliable.
 - Ask users to confirm recurring patterns, such as whether similar early morning purchases are usually bread. Test whether users find these prompts helpful.
 - Explore matching merchant confirmation messages to bank transactions. A thank-you message alone cannot establish which transaction it belongs to.
@@ -84,7 +84,7 @@ Explore letting users describe a calculator in everyday language and save it for
 
 ### 6. Which features earn a place in the first release?
 
-For each candidate, explain what breaks if we leave it out. Apply the same test to AI insights, automatic categorization, installment comparisons, and personal inflation estimates.
+Build the dashboard in small, demonstrable steps. See the [proposed MVP sequence and notification decisions](docs/mvp/README.md). Start with [one account offline](docs/mvp/01-account.md). The final release boundary is still open.
 
 ### 7. What would convince us to keep building?
 
