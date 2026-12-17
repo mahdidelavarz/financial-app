@@ -14,10 +14,11 @@
 
 | Decision | M1 behavior |
 | --- | --- |
-| Account model | A financial account holds the balance. M1 supports bank accounts only. A card is not a separate balance. |
+| Account model | A financial account groups its ledger entries. M1 supports bank accounts only. A card is not a separate balance. |
 | Required fields | Account name, bank, opening balance and the date and time of the opening balance. |
 | Optional fields | Last four card digits, account identifier suffix, color and description. |
 | Money | Store integer rials. Default to displaying toman and let users switch to rials. Changing units preserves the stored amount. |
+| Current balance | Read-only. Calculate it as the opening balance plus the signed changes of all active entries. Users can correct a transaction or record an audited adjustment to reconcile a difference. |
 | Negative balance | If a purchase would leave a negative balance, show the projected balance and let the user cancel or continue. |
 
 ## Manual transaction decisions
@@ -39,6 +40,7 @@ Use fictional amounts in toman.
 
 ## Additional account checks
 
+- Verify that neither the dashboard nor account settings allow direct edits to the current balance. With a balance of 900,000 toman, record a downward adjustment of 20,000. Verify a balance of 880,000, an unchanged opening balance, one new audit event and unchanged expense totals.
 - Save an account without optional fields. Verify that each required field is enforced and that zero is a valid opening balance.
 - Enter 500,000 toman. Switch to rials and verify 5,000,000 rials. Switch back and verify 500,000 toman.
 - From 500,000 toman, enter a purchase of 600,000. Cancel the warning and verify that no purchase was saved. Repeat and confirm. Verify one purchase and a balance of −100,000 toman.
@@ -57,7 +59,7 @@ Use fictional amounts in toman.
 
 1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
 2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.
-3. **Balance** equals the opening amount plus the signed changes of all active entries. Derive it from the ledger to avoid keeping a second mutable total in sync.
+3. **Balance** is a derived query. Expose no current balance setter or writable current balance column. To prevent indirect overrides, the proposed account editor locks the opening amount after creation and routes corrections through the ledger.
 4. **Audit history** stores each change with the entry ID, operation, time and previous and new values. Write the entry and audit event in one Room transaction. Verify that a failed audit write rolls back the entry change.
 5. **UI** shows the selected account and balance, opens the entry form and previews a negative result before saving. A cancelled warning leaves both the ledger and history unchanged.
 
