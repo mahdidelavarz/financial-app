@@ -6,15 +6,24 @@ We’re exploring a personal finance app for people in Iran. These questions wil
 
 ### 1. Who are the first users?
 
-Describe a specific group and the financial routine they share. Who can we reach for early feedback?
+Our first users are salaried employees in Iran who struggle to manage monthly expenses. We still need to identify people to interview.
 
 ### 2. When would someone open the app?
 
-Describe one recent situation. What triggered it, what did the person do, and what would they want to know?
+These six questions describe potential uses. Their order does not imply priority.
+
+1. How much money do I have across all my accounts without signing in to each bank separately?
+2. How much is in this particular account?
+3. Can I find a past purchase and see which account I paid from?
+4. How much did I spend this month or during a date range I choose?
+5. How much can I spend through the end of the month without having to borrow?
+6. When could I afford a large purchase, and how would I need to manage my money until then?
 
 ### 3. What would change after a month?
 
-What decision or habit would the app help that person improve? What would they miss if it disappeared?
+After a month, users should be able to explain where they stand financially and identify which expenses actually affect their choices. Someone who feels guilty about small purchases might discover that cutting them would barely change their monthly budget.
+
+Over time, users should be better equipped to weigh a loan, understand how inflation affects their own purchasing power, and decide how to adjust their spending. We still need to test which outcomes users value most.
 
 ## Round 2 · MVP scope
 
@@ -36,4 +45,4 @@ Choose one observable behavior, a target, and a time frame for an early trial.
 
 ## Decisions
 
-Both the vision and MVP scope are open. Once we agree on them, use the answers to investigate the underlying problems and check our assumptions with potential users.
+Our working vision is to help salaried employees understand their finances across accounts and decide what they can afford. The first workflow and MVP scope remain open. Once we agree on them, we’ll investigate the underlying problems with potential users.
