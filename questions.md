@@ -29,7 +29,25 @@ Over time, users should be better equipped to weigh a loan, understand how infla
 
 ### 4. What single task must work from start to finish?
 
-Describe what the user provides, what the app does, and the result the user can act on.
+**MVP decision — A. Unified financial dashboard**
+
+A user imports bank transactions automatically, checks the combined balance and each account’s balance, then searches for a purchase to see which account paid for it. They can review spending for a month or a custom date range.
+
+**Open questions about accuracy**
+
+- How will users know when an account balance was last observed and whether the combined figure is incomplete?
+- How will we keep transfers between the user’s own accounts from inflating spending totals?
+
+**Later work**
+
+B. A spending assistant will help users estimate what they can spend until payday, accounting for upcoming obligations.
+
+C. A financial planner will help users plan large purchases and compare borrowing options.
+
+Two ideas remain outside the dashboard MVP. Neither has an assigned release.
+
+- **Personal basket inflation.** How can we tell whether the same goods cost more when quantities or purchases change?
+- **Installment tracking.** Providers such as DigiPay and SnappPay may offer different terms across plans and over time. Provider and amount alone may leave both the next due date and payment status uncertain. A proposal to test is to let users confirm the actual schedule for each purchase and record payments separately. Decide whether provider-specific automation saves enough effort to justify maintaining it.
 
 ### 5. How much effort and access can we ask for?
 
@@ -45,4 +63,4 @@ Choose one observable behavior, a target, and a time frame for an early trial.
 
 ## Decisions
 
-Our working vision is to help salaried employees understand their finances across accounts and decide what they can afford. The first workflow and MVP scope remain open. Once we agree on them, we’ll investigate the underlying problems with potential users.
+Our working vision is to help salaried employees understand their finances across accounts and decide what they can afford. The dashboard comes first, followed by spending assistance and then financial planning. Access requirements, release criteria, and trial goals remain open. Once we agree on them, we’ll investigate the underlying problems with potential users.
