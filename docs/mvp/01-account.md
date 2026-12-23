@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q13). Technical design proposed. No implementation yet.
+**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Storage and screens are next.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
