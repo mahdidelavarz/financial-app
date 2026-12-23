@@ -8,7 +8,7 @@ This generated concept illustrates layout. The [M1 examples](../mvp/01-account.m
 
 ## Compose theme
 
-Colors must be easy to swap and try. Define each palette once, as a named set of light and dark values for the roles below. Hold the selected palette in observable state so that changing it recolors the running app. Screens read colors by role and never contain a color literal. Petrol, shown here, is the default.
+Colors must be easy to swap and try. Define each palette once, as a named set of light and dark values for the roles below. Hold the selected palette in observable state so that changing it recolors the running app. Screens read colors by role and never contain a color literal. Petrol, shown here, is the default. Edit or add palettes in [Palettes.kt](../../app/src/main/java/com/mahdidelavarz/finance/ui/theme/Palettes.kt).
 
 | Role | Light | Dark |
 | --- | --- | --- |
