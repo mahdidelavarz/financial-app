@@ -7,11 +7,29 @@ These are proposed build steps within phase A. Each ends with a demonstration on
 | Step | Demo |
 | --- | --- |
 | M1 · One account | Create an account, record a purchase, correct it and reopen offline. |
+| Backup | Export the data, reinstall and restore it. Required before anyone uses the app for real records. |
 | M2 · One bank | Import a supported SMS once, even if scanned twice. Flag an ambiguous account for review. |
 | M3 · Multiple accounts | Show dated balances and a combined total. Move money between accounts without counting it as spending. |
+| Installment comparison | Enter a cash price, down payment, installments and an assumed inflation rate. Compare the real cost of both options. Independent of SMS, so it may move ahead of M3. |
 | M4 · History | Find a purchase and its account. Reconcile a balance and inspect the adjustment history. |
 | M5 · Categories | Create a category, label a purchase from a notification and review skipped purchases at home. |
 | M6 · Reports | Compare a month with a custom period. Include uncategorized purchases and exclude internal transfers. |
+
+## SMS feasibility · alongside M1
+
+- Collect redacted messages from three or four banks. Change account numbers and amounts before they enter the repository.
+- Check whether every transaction produces a message and whether messages contain a balance. Use a reported balance to detect missing transactions.
+- Check the SMS permission rules of Google Play, Cafe Bazaar and Myket.
+
+## After the dashboard
+
+None of these has an assigned release.
+
+- **Assets.** Track gold and dollar holdings after M3. The price source is open.
+- **AI.** Keep calculations in deterministic code. Let AI explain results and suggest categories. Decide early what data may leave the phone and which providers are reachable from Iran.
+- **Personal inflation.** SMS contains totals, not items or quantities. Estimate from the user's category shares and official category inflation, and show an error range.
+- **Planning.** Show optimistic, likely and pessimistic scenarios once several months of data exist.
+- **Education.** Offer short explanations at the moment of a decision, such as beside an installment comparison.
 
 ## M5 decisions to preserve
 
@@ -22,4 +40,4 @@ These are proposed build steps within phase A. Each ends with a demonstration on
 
 [Android notification actions](https://developer.android.com/develop/ui/compose/notifications/create-notification) · [Product questions](../../questions.md)
 
-Migration, sign-in timing, SMS refusal and history range remain open. Test SMS feasibility early with synthetic examples. Keep advanced learning and provider-specific planning outside the first build step.
+Migration, SMS refusal and history range remain open. Test SMS feasibility early with synthetic examples. Keep advanced learning and provider-specific planning outside the first build step.

@@ -12,13 +12,13 @@ Keep one Gradle module. Group account setup and ledger screens by feature. Share
 
 - **Presentation** renders immutable state from a ViewModel. Compose sends actions such as Save, Confirm and Cancel. Keep the form draft separate from saved entries.
 - **Domain** owns integer rial arithmetic, opening timestamp validation and balance projection in plain Kotlin. Repository interfaces expose account and entry operations. Keep Android imports out of this layer.
-- **Data** implements the interfaces with Room. Store account ID, opening amount and timestamp alongside account details. Each entry has a stable ID, account ID, signed amount, type, occurrence time, optional text and deletion timestamp. Audit events retain the operation, time, entry ID and before/after values.
+- **Data** implements the interfaces with Room. Store account ID, opening amount and timestamp alongside account details. Each entry has a stable ID, account ID, signed amount, type, occurrence time, optional text and deletion timestamp. Audit events retain the operation, time, account ID, entry ID when one applies and before/after values.
 
 ## Saving an entry
 
-1. Parse the selected unit exactly. Convert toman to rials with checked integer arithmetic. Reject invalid input and overflow.
+1. Parse the selected unit exactly. Convert toman to rials with checked integer arithmetic, accepting at most one decimal digit in toman. Reject invalid input and overflow. Never use floating point.
 2. Validate the timestamp and derive the sign from the entry type or adjustment direction. For edits, replace the old contribution in the projection.
-3. Preview a negative purchase result before saving. Cancelling makes no writes.
+3. Preview the result before saving any change that would lower the balance to a negative amount. This includes deletions, restorations and opening balance corrections. Cancelling makes no writes.
 4. Recheck the projection against current data inside a Room transaction. If the confirmed negative amount changed, request confirmation again. Save the entry and its audit event together.
 5. Observe the opening balance plus all active signed entries. Never expose a balance setter. Audit snapshots never participate in the sum.
 

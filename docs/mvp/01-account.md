@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q9). Technical design proposed. No implementation yet.
+**Status** — Requirements agreed (Q1–Q13). Technical design proposed. No implementation yet.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -8,7 +8,7 @@
 
 - Users create accounts manually because messages may lack identifying details.
 - Purchases can be added and edited manually. The dashboard works offline.
-- For this demo, start after any required sign-in. Defer SMS, category prompts, reports and multiple accounts.
+- No sign-in. Defer SMS, category prompts, reports and multiple accounts.
 
 ## Agreed account rules
 
@@ -17,9 +17,10 @@
 | Account model | A financial account groups its ledger entries. M1 supports bank accounts only. A card is not a separate balance. |
 | Required fields | Account name, bank, opening balance and the date and time of the opening balance. |
 | Optional fields | Last four card digits, account identifier suffix, color and description. |
-| Money | Store integer rials. Default to displaying toman and let users switch to rials. Changing units preserves the stored amount. |
+| Money | Store integer rials. Default to displaying toman and let users switch to rials. Changing units preserves the stored amount. Never round: show 1,234,567 rials as 123,456.7 toman and accept at most one decimal digit in toman input. |
 | Current balance | Read-only. Calculate it as the opening balance plus the signed changes of all active entries. Users can correct a transaction or record an audited adjustment to reconcile a difference. |
-| Negative balance | If a purchase would leave a negative balance, show the projected balance and let the user cancel or continue. |
+| Opening balance | Editable after creation. Record the previous and new values in the audit history and recalculate the balance. |
+| Negative balance | If any change would lower the balance to a negative amount, show the projected balance and let the user cancel or continue. |
 
 ## Manual transaction decisions
 
@@ -28,6 +29,10 @@
 - **Q7 · Corrections.** Allow edits, soft deletion and restoration. Preserve previous values in an internal audit history. Recalculate the affected account balance after each change.
 - **Q8 · Opening balance.** Reject manual entries and edits dated before the opening balance timestamp. Explain the earliest permitted date and time. This prevents counting a purchase already reflected in the opening balance twice. Decide how to handle older SMS records separately in M2.
 - **Q9 · Calendar.** Display Jalali dates by default.
+- **Q10 · Opening balance typos.** Let users correct the opening balance itself, with an audit event. An adjustment would leave a misleading history. Proposed: the opening timestamp is editable too, but reject a time later than the earliest active entry.
+- **Q11 · Negative results.** Apply the same warning to new entries, edits, deletions, restorations, downward adjustments and opening balance corrections. Proposed: skip it when the change raises an already negative balance.
+- **Q12 · Uneven rials.** Display and edit amounts that are not multiples of 10 rials exactly.
+- **Q13 · Sign-in.** Do not require sign-in until sync exists. Provide a backup export before anyone relies on the app for real data, because uninstalling deletes local records.
 
 ## Acceptance example
 
@@ -45,6 +50,10 @@ Use fictional amounts in toman.
 - Enter 500,000 toman. Switch to rials and verify 5,000,000 rials. Switch back and verify 500,000 toman.
 - From 500,000 toman, enter a purchase of 600,000. Cancel the warning and verify that no purchase was saved. Repeat and confirm. Verify one purchase and a balance of −100,000 toman.
 
+- Create an account with 100,000 toman by mistake and record a purchase of 20,000. Correct the opening balance to 1,000,000. Verify a balance of 980,000, one audit event with both values, no adjustment entry and expenses of 20,000.
+- Store 1,234,567 rials. Verify 123,456.7 toman. Save it unchanged from the toman form and verify 1,234,567 rials. Reject 123,456.75 toman.
+- From an opening balance of 0, record 500,000 income and 400,000 expense. Delete the income. Verify a warning showing −400,000 toman. Cancel and verify the balance is still 100,000.
+
 ## Transaction checks
 
 - After step 4, delete the corrected purchase. Verify the balance returns to 1,000,000 toman. Restore it once and verify 900,000. Confirm the original amount, correction, deletion and restoration remain traceable.
@@ -59,8 +68,8 @@ Use fictional amounts in toman.
 
 1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
 2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.
-3. **Balance** is a derived query. Expose no current balance setter or writable current balance column. To prevent indirect overrides, the proposed account editor locks the opening amount after creation and routes corrections through the ledger.
-4. **Audit history** stores each change with the entry ID, operation, time and previous and new values. Write the entry and audit event in one Room transaction. Verify that a failed audit write rolls back the entry change.
+3. **Balance** is a derived query. Expose no current balance setter or writable current balance column. The account editor can correct the opening amount, which writes an audit event.
+4. **Audit history** stores each change with the account ID, the entry ID when one applies, operation, time and previous and new values. Write the change and its audit event in one Room transaction. Verify that a failed audit write rolls back the change.
 5. **UI** shows the selected account and balance, opens the entry form and previews a negative result before saving. A cancelled warning leaves both the ledger and history unchanged.
 
 [Back to the dashboard plan](README.md)
