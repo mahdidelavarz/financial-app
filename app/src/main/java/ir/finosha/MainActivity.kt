@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance
+package ir.finosha
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,13 +16,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.mahdidelavarz.finance.ui.home.HomeScreen
-import com.mahdidelavarz.finance.ui.home.sampleLedger
-import com.mahdidelavarz.finance.ui.theme.AppTheme
-import com.mahdidelavarz.finance.ui.theme.ThemeChoice
-import com.mahdidelavarz.finance.ui.theme.ThemePicker
-import com.mahdidelavarz.finance.ui.theme.ThemeStore
-import com.mahdidelavarz.finance.ui.theme.isDark
+import ir.finosha.ui.home.HomeScreen
+import ir.finosha.ui.home.sampleLedger
+import ir.finosha.ui.theme.AppTheme
+import ir.finosha.ui.theme.ThemeChoice
+import ir.finosha.ui.theme.ThemePicker
+import ir.finosha.ui.theme.ThemeStore
+import ir.finosha.ui.theme.isDark
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {

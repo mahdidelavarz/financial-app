@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.ui
+package ir.finosha.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -14,11 +14,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.graphics.createBitmap
-import com.mahdidelavarz.finance.App
-import com.mahdidelavarz.finance.ui.components.toJalali
-import com.mahdidelavarz.finance.ui.theme.Palettes
-import com.mahdidelavarz.finance.ui.theme.ThemeChoice
-import com.mahdidelavarz.finance.ui.theme.ThemeMode
+import ir.finosha.App
+import ir.finosha.ui.components.toJalali
+import ir.finosha.ui.theme.Palettes
+import ir.finosha.ui.theme.ThemeChoice
+import ir.finosha.ui.theme.ThemeMode
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId

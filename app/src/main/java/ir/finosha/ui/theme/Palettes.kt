@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.ui.theme
+package ir.finosha.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color

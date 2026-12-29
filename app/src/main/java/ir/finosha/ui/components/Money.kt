@@ -1,8 +1,8 @@
-package com.mahdidelavarz.finance.ui.components
+package ir.finosha.ui.components
 
-import com.mahdidelavarz.finance.domain.CurrencyUnit
-import com.mahdidelavarz.finance.domain.Rial
-import com.mahdidelavarz.finance.domain.format
+import ir.finosha.domain.CurrencyUnit
+import ir.finosha.domain.Rial
+import ir.finosha.domain.format
 
 val CurrencyUnit.label
     get() = when (this) {

@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.ui.home
+package ir.finosha.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,19 +40,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.mahdidelavarz.finance.R
-import com.mahdidelavarz.finance.domain.CurrencyUnit
-import com.mahdidelavarz.finance.domain.Entry
-import com.mahdidelavarz.finance.domain.EntryType
-import com.mahdidelavarz.finance.domain.Ledger
-import com.mahdidelavarz.finance.domain.Rial
-import com.mahdidelavarz.finance.ui.components.display
-import com.mahdidelavarz.finance.ui.components.label
-import com.mahdidelavarz.finance.ui.components.toJalali
-import com.mahdidelavarz.finance.ui.theme.AppTheme
-import com.mahdidelavarz.finance.ui.theme.Palettes
-import com.mahdidelavarz.finance.ui.theme.ThemeChoice
-import com.mahdidelavarz.finance.ui.theme.ThemeMode
+import ir.finosha.R
+import ir.finosha.domain.CurrencyUnit
+import ir.finosha.domain.Entry
+import ir.finosha.domain.EntryType
+import ir.finosha.domain.Ledger
+import ir.finosha.domain.Rial
+import ir.finosha.ui.components.display
+import ir.finosha.ui.components.label
+import ir.finosha.ui.components.toJalali
+import ir.finosha.ui.theme.AppTheme
+import ir.finosha.ui.theme.Palettes
+import ir.finosha.ui.theme.ThemeChoice
+import ir.finosha.ui.theme.ThemeMode
 
 @Composable
 fun HomeScreen(

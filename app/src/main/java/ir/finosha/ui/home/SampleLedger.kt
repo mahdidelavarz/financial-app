@@ -1,10 +1,10 @@
-package com.mahdidelavarz.finance.ui.home
+package ir.finosha.ui.home
 
-import com.mahdidelavarz.finance.domain.Entry
-import com.mahdidelavarz.finance.domain.EntryKind
-import com.mahdidelavarz.finance.domain.Ledger
-import com.mahdidelavarz.finance.domain.Opening
-import com.mahdidelavarz.finance.domain.Rial
+import ir.finosha.domain.Entry
+import ir.finosha.domain.EntryKind
+import ir.finosha.domain.Ledger
+import ir.finosha.domain.Opening
+import ir.finosha.domain.Rial
 import java.time.Instant
 
 /** Fictional data that fills the home screen until storage exists. */

@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.domain
+package ir.finosha.domain
 
 /** An exact amount in rials. All arithmetic throws [ArithmeticException] on overflow. */
 @JvmInline

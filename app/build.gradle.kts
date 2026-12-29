@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.mahdidelavarz.finance"
+    namespace = "ir.finosha"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.mahdidelavarz.finance"
+        applicationId = "ir.finosha"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

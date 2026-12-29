@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.ui.components
+package ir.finosha.ui.components
 
 import android.icu.text.SimpleDateFormat
 import android.icu.util.TimeZone

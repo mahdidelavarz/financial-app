@@ -1,14 +1,14 @@
-package com.mahdidelavarz.finance.domain
+package ir.finosha.domain
 
-import com.mahdidelavarz.finance.domain.EntryKind.ADJUSTMENT_DOWN
-import com.mahdidelavarz.finance.domain.EntryKind.ADJUSTMENT_UP
-import com.mahdidelavarz.finance.domain.EntryKind.EXPENSE
-import com.mahdidelavarz.finance.domain.EntryKind.INCOME
-import com.mahdidelavarz.finance.domain.LedgerChange.Add
-import com.mahdidelavarz.finance.domain.LedgerChange.CorrectOpening
-import com.mahdidelavarz.finance.domain.LedgerChange.Delete
-import com.mahdidelavarz.finance.domain.LedgerChange.Edit
-import com.mahdidelavarz.finance.domain.LedgerChange.Restore
+import ir.finosha.domain.EntryKind.ADJUSTMENT_DOWN
+import ir.finosha.domain.EntryKind.ADJUSTMENT_UP
+import ir.finosha.domain.EntryKind.EXPENSE
+import ir.finosha.domain.EntryKind.INCOME
+import ir.finosha.domain.LedgerChange.Add
+import ir.finosha.domain.LedgerChange.CorrectOpening
+import ir.finosha.domain.LedgerChange.Delete
+import ir.finosha.domain.LedgerChange.Edit
+import ir.finosha.domain.LedgerChange.Restore
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

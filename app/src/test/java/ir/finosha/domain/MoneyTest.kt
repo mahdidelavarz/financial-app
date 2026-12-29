@@ -1,7 +1,7 @@
-package com.mahdidelavarz.finance.domain
+package ir.finosha.domain
 
-import com.mahdidelavarz.finance.domain.CurrencyUnit.RIAL
-import com.mahdidelavarz.finance.domain.CurrencyUnit.TOMAN
+import ir.finosha.domain.CurrencyUnit.RIAL
+import ir.finosha.domain.CurrencyUnit.TOMAN
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

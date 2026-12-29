@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.ui.theme
+package ir.finosha.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +16,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
-import com.mahdidelavarz.finance.R
+import ir.finosha.R
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 

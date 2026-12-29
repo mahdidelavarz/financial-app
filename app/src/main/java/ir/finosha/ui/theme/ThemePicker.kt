@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.ui.theme
+package ir.finosha.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

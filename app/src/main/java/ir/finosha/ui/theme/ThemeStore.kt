@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.ui.theme
+package ir.finosha.ui.theme
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit

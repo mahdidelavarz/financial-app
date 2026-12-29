@@ -1,4 +1,4 @@
-package com.mahdidelavarz.finance.domain
+package ir.finosha.domain
 
 import java.time.Instant
 
