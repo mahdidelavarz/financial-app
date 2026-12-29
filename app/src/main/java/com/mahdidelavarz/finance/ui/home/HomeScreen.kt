@@ -1,0 +1,233 @@
+package com.mahdidelavarz.finance.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.mahdidelavarz.finance.R
+import com.mahdidelavarz.finance.domain.CurrencyUnit
+import com.mahdidelavarz.finance.domain.Entry
+import com.mahdidelavarz.finance.domain.EntryType
+import com.mahdidelavarz.finance.domain.Ledger
+import com.mahdidelavarz.finance.domain.Rial
+import com.mahdidelavarz.finance.ui.components.display
+import com.mahdidelavarz.finance.ui.components.label
+import com.mahdidelavarz.finance.ui.components.toJalali
+import com.mahdidelavarz.finance.ui.theme.AppTheme
+import com.mahdidelavarz.finance.ui.theme.Palettes
+import com.mahdidelavarz.finance.ui.theme.ThemeChoice
+import com.mahdidelavarz.finance.ui.theme.ThemeMode
+
+@Composable
+fun HomeScreen(
+    accountName: String,
+    bankName: String,
+    ledger: Ledger,
+    onOpenThemes: () -> Unit,
+    onAddEntry: () -> Unit,
+    unit: CurrencyUnit = CurrencyUnit.TOMAN,
+) {
+    val colors = AppTheme.colors
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(colors.canvas)
+            .systemBarsPadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(accountName, color = colors.text, style = MaterialTheme.typography.titleLarge)
+                Text(bankName, color = colors.textMuted, style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(onOpenThemes) {
+                Icon(painterResource(R.drawable.ic_palette), "رنگ برنامه", tint = colors.text)
+            }
+        }
+        BalanceCard(ledger.balance, unit)
+        Text(
+            "تراکنش‌ها",
+            Modifier.padding(top = 24.dp, bottom = 8.dp),
+            color = colors.text,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val recent = ledger.entries.filter { it.isActive }.sortedByDescending { it.occurredAt }
+            items(recent, key = { it.id }) { TransactionRow(it, unit) }
+        }
+        Button(
+            onAddEntry,
+            Modifier.fillMaxWidth().padding(vertical = 16.dp).heightIn(min = 56.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_add), null)
+            Spacer(Modifier.width(8.dp))
+            Text("ثبت تراکنش", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun BalanceCard(balance: Rial, unit: CurrencyUnit) {
+    val colors = AppTheme.colors
+    var visible by rememberSaveable { mutableStateOf(true) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag("balance-card")
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.card)
+            .drawBehind { drawCardLines(colors.cardLines) }
+            .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "مانده حساب",
+                Modifier.weight(1f),
+                color = colors.onCard,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            IconButton({ visible = !visible }) {
+                Icon(
+                    painterResource(if (visible) R.drawable.ic_eye else R.drawable.ic_eye_off),
+                    if (visible) "پنهان کردن مانده" else "نمایش مانده",
+                    tint = colors.onCard,
+                )
+            }
+        }
+        Row(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(
+                if (visible) balance.display(unit) else "••••••",
+                Modifier.alignByBaseline().weight(1f, fill = false),
+                color = colors.onCard,
+                style = MaterialTheme.typography.headlineLarge,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                unit.label,
+                Modifier.alignByBaseline(),
+                color = colors.onCard,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+    }
+}
+
+/** Stays in two corners, clear of the balance and the visibility button. */
+private fun DrawScope.drawCardLines(color: Color) {
+    val w = size.width
+    val h = size.height
+    for (step in 0..1) {
+        val gap = step * 6.dp.toPx()
+        val top = Path().apply {
+            moveTo(0f, h * .22f - gap)
+            cubicTo(w * .08f, h * .20f - gap, w * .10f, h * .04f - gap, w * .32f - gap, 0f)
+        }
+        val bottom = Path().apply {
+            moveTo(w * .62f + gap, h)
+            cubicTo(w * .86f, h * .97f + gap, w * .90f, h * .84f + gap, w, h * .80f + gap)
+        }
+        drawPath(top, color, style = Stroke(1.dp.toPx()))
+        drawPath(bottom, color, style = Stroke(1.dp.toPx()))
+    }
+}
+
+@Composable
+private fun TransactionRow(entry: Entry, unit: CurrencyUnit) {
+    val colors = AppTheme.colors
+    val typeLabel = when (entry.type) {
+        EntryType.INCOME -> "درآمد"
+        EntryType.EXPENSE -> "هزینه"
+        EntryType.ADJUSTMENT -> "اصلاح موجودی"
+    }
+    val icon = when (entry.type) {
+        EntryType.INCOME -> R.drawable.ic_income
+        EntryType.EXPENSE -> R.drawable.ic_expense
+        EntryType.ADJUSTMENT -> R.drawable.ic_adjustment
+    }
+    val amountColor = when (entry.type) {
+        EntryType.INCOME -> colors.income
+        EntryType.EXPENSE -> colors.expense
+        EntryType.ADJUSTMENT -> colors.text
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.surface, RoundedCornerShape(16.dp))
+            .border(1.dp, colors.line, RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = colors.text)
+        Column(Modifier.weight(1f)) {
+            Text(
+                entry.title ?: typeLabel,
+                color = colors.text,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                if (entry.title == null) entry.occurredAt.toJalali() else "$typeLabel، ${entry.occurredAt.toJalali()}",
+                color = colors.textMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        Text(
+            "${entry.change.display(unit, showPlus = true)} ${unit.label}",
+            color = amountColor,
+            textAlign = TextAlign.End,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun LightPreview() = PreviewHome(ThemeMode.LIGHT)
+
+@Preview
+@Composable
+private fun DarkPreview() = PreviewHome(ThemeMode.DARK)
+
+/** Change the palette here to compare colors in Android Studio without running the app. */
+@Composable
+private fun PreviewHome(mode: ThemeMode) = AppTheme(ThemeChoice(Palettes.Default, mode)) {
+    HomeScreen("حساب حقوق", "بانک ملت", sampleLedger(), onOpenThemes = {}, onAddEntry = {})
+}

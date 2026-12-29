@@ -74,7 +74,7 @@ Users can add and edit purchases manually and reconcile balances. Preserve the r
 
 #### 5.5 Sign-in and offline use
 
-Sign-in is required and the dashboard must work offline. Whether the first launch requires internet access and what purpose the account serves remain open.
+The dashboard must work offline. Do not require sign-in until sync exists, so the first launch needs no internet access. Offer a backup export before relying on real data.
 
 #### Ideas beyond the dashboard
 
@@ -92,4 +92,4 @@ Choose one observable behavior, a target, and a time frame for an early trial.
 
 ## Decisions
 
-Our working vision is to help salaried employees understand their finances across accounts and decide what they can afford. The dashboard comes first, followed by spending assistance and then financial planning. SMS refusal, initial sign-in, release criteria, and trial goals remain open. Once we agree on them, we’ll investigate the underlying problems with potential users.
+Our working vision is to help salaried employees understand their finances across accounts and decide what they can afford. The dashboard comes first, followed by spending assistance and then financial planning. SMS refusal, release criteria, and trial goals remain open. Once we agree on them, we’ll investigate the underlying problems with potential users.
