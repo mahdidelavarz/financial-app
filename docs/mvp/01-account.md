@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Storage and screens are next.
+**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. M1.2 adds Room storage. The dashboard still displays sample data until the repository and UI are connected.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -62,7 +62,17 @@ Use fictional amounts in toman.
 - Save an expense without a title or description. Verify that a missing required value prevents saving.
 - Starting at 1,000,000 toman, record 200,000 income, 50,000 expense, a downward adjustment of 30,000 and an upward adjustment of 10,000. Verify a balance of 1,130,000, income of 200,000 and expenses of 50,000.
 
-## Proposed technical design
+## M1.2 · Local persistence
+
+[FinanceDatabase](../../app/src/main/java/ir/finosha/data/local/FinanceDatabase.kt) owns schema v1. [LedgerDao](../../app/src/main/java/ir/finosha/data/local/LedgerDao.kt) writes one account or ledger change per transaction. Keep a single database instance at application scope when wiring M1.3.
+
+- An account owns an opening amount and instant. Entries use signed integer rials and a key scoped to the account. Deleted rows remain available for restoration.
+- Read the ledger to derive balances and totals. The initial implementation loads one account's history into memory on each write. Revisit this before bulk SMS imports.
+- A write replays the change through the domain preview. A rejection or confirmation request leaves all tables untouched. On confirmation, resubmit the same change with the displayed projected balance in rials. A different negative projection requires fresh confirmation.
+- The append-only DAO records before and after JSON in audit_log in the same transaction. Creation has no previous snapshot. Account events have no entry ID. History is local and is not a backup.
+- Run `./gradlew :app:testDebugUnitTest --tests 'ir.finosha.data.local.LedgerDaoTest'` with JDK 21 for Robolectric API 36. Commit the generated Room schema with each schema change and supply a migration before increasing the version.
+
+## Technical design
 
 **Start here.** Write the balance and opening timestamp tests in plain Kotlin before wiring up Room or Compose.
 

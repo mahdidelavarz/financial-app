@@ -1,0 +1,136 @@
+package ir.finosha.data.local
+
+import android.database.sqlite.SQLiteException
+import androidx.room.Room
+import ir.finosha.domain.*
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+@RunWith(RobolectricTestRunner::class)
+class LedgerDaoTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private lateinit var db: FinanceDatabase
+    private val dao get() = db.ledgerDao()
+    private val at = Instant.parse("2026-01-01T10:00:00.123456789Z")
+    private val account = AccountRow("a", "حساب حقوق", "ملت", 1001, at)
+    private val expense = Entry("e", EntryType.EXPENSE, Rial(-301), at, "کتاب")
+
+    @Before fun setup() {
+        db = Room.inMemoryDatabaseBuilder(context, FinanceDatabase::class.java).build()
+        runBlocking { dao.create(account) }
+    }
+
+    @After fun close() = db.close()
+
+    @Test fun editDeleteRestorePreservesSnapshots() = runBlocking {
+        dao.commit("a", LedgerChange.Add(expense))
+        val edited = expense.copy(change = Rial(-201), title = "دفتر")
+        dao.commit("a", LedgerChange.Edit(edited))
+        assertEquals(Rial(800), dao.ledger("a").balance)
+        dao.commit("a", LedgerChange.Delete("e", at.plusSeconds(5)))
+        assertEquals(Rial(1001), dao.ledger("a").balance)
+        dao.commit("a", LedgerChange.Restore("e"))
+        assertEquals(listOf(edited), dao.ledger("a").entries)
+        val log = dao.history("a")
+        assertEquals(listOf(Operation.CREATE_ACCOUNT, Operation.ADD, Operation.EDIT,
+            Operation.DELETE, Operation.RESTORE), log.map { it.operation })
+        assertEquals("کتاب", JSONObject(log[2].beforeJson!!).getString("title"))
+        assertEquals(-201L, JSONObject(log[2].afterJson).getLong("changeRials"))
+    }
+
+    @Test fun correctionAndRestoreRespectExactBoundary() = runBlocking {
+        val early = expense.copy(occurredAt = at.minusNanos(1))
+        assertEquals(WriteResult.Rejected(Rejection.BEFORE_OPENING),
+            dao.commit("a", LedgerChange.Add(early)))
+        dao.commit("a", LedgerChange.Add(expense))
+        val correction = LedgerChange.CorrectOpening(Opening(Rial(2001), at.plusNanos(1)))
+        assertEquals(WriteResult.Rejected(Rejection.OPENING_AFTER_ENTRY), dao.commit("a", correction))
+        dao.commit("a", LedgerChange.Delete("e", at.plusSeconds(1)))
+        dao.commit("a", correction)
+        assertEquals(WriteResult.Rejected(Rejection.BEFORE_OPENING), dao.commit("a", LedgerChange.Restore("e")))
+        val event = dao.history("a").last()
+        assertNull(event.entryId)
+        assertEquals(1001L, JSONObject(event.beforeJson!!).getLong("openingRials"))
+        assertEquals(2001L, JSONObject(event.afterJson).getLong("openingRials"))
+        assertEquals(Rial(2001), dao.ledger("a").balance)
+    }
+
+    @Test fun staleConfirmationDoesNotWrite() = runBlocking {
+        val debit = LedgerChange.Add(expense.copy(change = Rial(-1101)))
+        assertEquals(WriteResult.Confirm(Rial(-100)), dao.commit("a", debit))
+        dao.commit("a", LedgerChange.Add(expense.copy(id = "other")))
+        assertEquals(WriteResult.Confirm(Rial(-401)), dao.commit("a", debit, -100))
+        assertEquals(2, dao.history("a").size)
+        assertEquals(WriteResult.Saved, dao.commit("a", debit, -401))
+        assertEquals(Rial(-401), dao.ledger("a").balance)
+    }
+
+    @Test fun failedAuditRollsBackEntry() = runBlocking {
+        db.openHelper.writableDatabase.execSQL("""
+            CREATE TRIGGER reject_audit BEFORE INSERT ON audit_log
+            BEGIN SELECT RAISE(ABORT, 'audit failed'); END
+        """.trimIndent())
+        try {
+            dao.commit("a", LedgerChange.Add(expense))
+            fail("Expected audit failure")
+        } catch (_: SQLiteException) {
+            assertTrue(dao.entries("a").isEmpty())
+            assertEquals(1, dao.history("a").size)
+        }
+    }
+
+    @Test fun accountsAreIsolatedEvenWithMatchingEntryIds() = runBlocking {
+        dao.create(account.copy(id = "b"))
+        dao.commit("a", LedgerChange.Add(expense))
+        dao.commit("b", LedgerChange.Add(expense.copy(change = Rial(-1))))
+        assertEquals(Rial(700), dao.ledger("a").balance)
+        assertEquals(Rial(1000), dao.ledger("b").balance)
+        assertEquals(2, dao.history("a").size)
+    }
+
+    @Test fun adjustmentsAndOpeningCorrectionsStayOutOfSpending() = runBlocking {
+        dao.commit("a", LedgerChange.Add(expense))
+        val adjustment = Entry("adj", EntryType.ADJUSTMENT, Rial(101), at)
+        dao.commit("a", LedgerChange.Add(adjustment))
+        dao.commit("a", LedgerChange.CorrectOpening(Opening(Rial(2001), at)))
+        val saved = dao.ledger("a")
+        assertEquals(Rial(1801), saved.balance)
+        assertEquals(Rial(301), saved.expenses)
+        assertEquals(Rial.ZERO, saved.income)
+        assertEquals(2, saved.entries.size)
+    }
+
+    @Test fun reopensOffline() = runBlocking {
+        val name = "reopen-test.db"
+        suspend fun withFile(block: suspend (LedgerDao) -> Unit) {
+            val file = Room.databaseBuilder(context, FinanceDatabase::class.java, name).build()
+            try {
+                block(file.ledgerDao())
+            } finally {
+                file.close()
+            }
+        }
+        context.deleteDatabase(name)
+        try {
+            withFile { saved ->
+                saved.create(account)
+                saved.commit("a", LedgerChange.Add(expense))
+            }
+            withFile { saved ->
+                assertEquals(account, saved.account("a"))
+                assertEquals(Rial(700), saved.ledger("a").balance)
+                assertEquals(2, saved.history("a").size)
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+}
