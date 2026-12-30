@@ -6,12 +6,6 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
-sealed interface WriteResult {
-    data object Saved : WriteResult
-    data class Rejected(val reason: Rejection) : WriteResult
-    data class Confirm(val balance: Rial) : WriteResult
-}
-
 @Dao
 abstract class LedgerDao {
     @Query("SELECT * FROM accounts ORDER BY id")

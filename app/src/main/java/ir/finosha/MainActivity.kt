@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import dagger.hilt.android.AndroidEntryPoint
 import ir.finosha.ui.home.HomeScreen
 import ir.finosha.ui.home.sampleLedger
 import ir.finosha.ui.theme.AppTheme
@@ -23,24 +24,27 @@ import ir.finosha.ui.theme.ThemeChoice
 import ir.finosha.ui.theme.ThemePicker
 import ir.finosha.ui.theme.ThemeStore
 import ir.finosha.ui.theme.isDark
+import javax.inject.Inject
 import kotlinx.coroutines.launch
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var themeStore: ThemeStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = ThemeStore(applicationContext)
         setContent {
             val scope = rememberCoroutineScope()
             // Null until the saved choice loads, so the wrong colors never flash.
-            val choice by store.choice.collectAsState(initial = null)
+            val choice by themeStore.choice.collectAsState(initial = null)
             choice?.let { current ->
                 val dark = current.isDark()
                 LaunchedEffect(dark) {
                     val bars = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT) { dark }
                     enableEdgeToEdge(bars, bars)
                 }
-                App(current, onThemeChange = { scope.launch { store.save(it) } })
+                App(current, onThemeChange = { scope.launch { themeStore.save(it) } })
             }
         }
     }

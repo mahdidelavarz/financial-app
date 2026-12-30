@@ -1,0 +1,49 @@
+package ir.finosha.data
+
+import androidx.room.withTransaction
+import ir.finosha.data.local.AccountRow
+import ir.finosha.data.local.FinanceDatabase
+import ir.finosha.domain.Account
+import ir.finosha.domain.AccountLedger
+import ir.finosha.domain.LedgerChange
+import ir.finosha.domain.LedgerRepository
+import ir.finosha.domain.Rial
+import ir.finosha.domain.WriteResult
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+class RoomLedgerRepository @Inject constructor(
+    private val database: FinanceDatabase,
+) : LedgerRepository {
+    private val dao = database.ledgerDao()
+
+    override fun observeAccounts(): Flow<List<Account>> =
+        dao.accounts().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()
+
+    override fun observeLedger(accountId: String): Flow<AccountLedger?> =
+        database.invalidationTracker.createFlow("accounts", "entries").map {
+            // Read the opening and entries together so a correction cannot produce a mixed snapshot.
+            database.withTransaction {
+                val account = dao.account(accountId) ?: return@withTransaction null
+                AccountLedger(account.toDomain(), dao.entries(accountId).map { it.toEntry() })
+            }
+        }.distinctUntilChanged()
+
+    override suspend fun createAccount(account: Account) = dao.create(account.toRow())
+
+    override suspend fun commit(
+        accountId: String,
+        change: LedgerChange,
+        confirmedBalance: Rial?,
+    ): WriteResult = dao.commit(accountId, change, confirmedBalance?.value)
+}
+
+private fun AccountRow.toDomain() = Account(
+    id, name, bank, opening(), cardLastFour, accountSuffix, color, description,
+)
+
+private fun Account.toRow() = AccountRow(
+    id, name, bank, opening.balance.value, opening.at, cardLastFour, accountSuffix, color, description,
+)

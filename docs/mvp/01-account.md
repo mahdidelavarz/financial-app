@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. M1.2 adds Room storage. The dashboard still displays sample data until the repository and UI are connected.
+**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. Next is M1.4, the account setup screen. The dashboard still uses sample data.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -72,9 +72,16 @@ Use fictional amounts in toman.
 - The append-only DAO records before and after JSON in audit_log in the same transaction. Creation has no previous snapshot. Account events have no entry ID. History is local and is not a backup.
 - Run `./gradlew :app:testDebugUnitTest --tests 'ir.finosha.data.local.LedgerDaoTest'` with JDK 21 for Robolectric API 36. Commit the generated Room schema with each schema change and supply a migration before increasing the version.
 
+## M1.3 · Repository and dependency injection
+
+- [LedgerRepository](../../app/src/main/java/ir/finosha/domain/LedgerRepository.kt) exposes accounts, an observable ledger, account creation and confirmed writes. Callers use integer-backed Rial values and domain models.
+- [RoomLedgerRepository](../../app/src/main/java/ir/finosha/data/RoomLedgerRepository.kt) reads account and entry rows together. An unknown account emits null. A new subscription immediately reads the current state. Each invalidation re-reads one account and suppresses identical snapshots.
+- [AppModule](../../app/src/main/java/ir/finosha/di/AppModule.kt) binds a single repository, database and theme store per application. The activity already uses the injected theme store. Keep database access out of composables.
+- [Repository tests](../../app/src/test/java/ir/finosha/data/RoomLedgerRepositoryTest.kt) exercise Hilt bindings against Room with Robolectric. The account setup ViewModel will consume the interface in M1.4.
+
 ## Technical design
 
-**Start here.** Write the balance and opening timestamp tests in plain Kotlin before wiring up Room or Compose.
+**Next demo.** Create the first account, close the app and reopen it offline. Verify the saved name, bank, opening amount and timestamp.
 
 1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
 2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.
