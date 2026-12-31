@@ -1,19 +1,20 @@
 # Dashboard MVP
 
-**Resume here → [M1.7 phone check](01-account.md#m17-review), then [B2 · encrypted export](backup/README.md)**
+**Resume here → [M2.2 · First bank fixtures](02-sms.md) · [M1 phone check pending](01-account.md#m17-review)**
 
 These are proposed build steps within phase A. Each ends with a demonstration on a phone. Only expand the next step when work on it begins. Keep its decisions, examples and open question together. After a demo, record the result and move the link above.
 
 | Step | Demo |
 | --- | --- |
 | M1 · One account | Create an account, record a purchase, correct it and reopen offline. |
-| [Backup](backup/README.md) | Export the data, reinstall and restore it. Required before anyone uses the app for real records. |
-| M2 · One bank | Import a supported SMS once, even if scanned twice. Flag an ambiguous account for review. |
+| [M2 · One bank](02-sms.md) | Import a supported SMS once, even if scanned twice. Flag an ambiguous account for review. |
 | M3 · Multiple accounts | Show dated balances and a combined total. Move money between accounts without counting it as spending. |
 | Installment comparison | Enter a cash price, down payment, installments and an assumed inflation rate. Compare the real cost of both options. Independent of SMS, so it may move ahead of M3. |
 | M4 · History | Find a purchase and its account. Reconcile a balance and inspect the adjustment history. |
 | M5 · Categories | Create a category, label a purchase from a notification and review skipped purchases at home. |
 | M6 · Reports | Compare a month with a custom period. Include uncategorized purchases and exclude internal transfers. |
+
+| [M7 · Sign-in and automatic server backup](backup/README.md) | Restore after reinstall. Required before public release or reliance on real records. |
 
 ## SMS feasibility · alongside M1
 

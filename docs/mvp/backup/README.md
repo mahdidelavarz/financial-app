@@ -1,4 +1,11 @@
-# Backup and restore
+# Backup and restore · deferred to M7
+
+The current plan is automatic server backup after sign-in with offline local use. No backup or upload runs today. Decide consent, key recovery, retention, scheduling and restore tests before launch. Manual export is optional future work. Backup does not imply multi-device sync.
+
+B1 remains a candidate snapshot format. Revisit it after M2–M6 to include import identities, multiple accounts and categories.
+
+<details>
+<summary>Previous manual export proposal (superseded)</summary>
 
 B1 defines the format. Export and restore are not available yet. Complete the [offline phone check](../01-account.md#m17-review) before relying on the ledger.
 
@@ -15,9 +22,11 @@ Export only on request. Use the Android document picker to create a new Finosha-
 
 Keep Android cloud backup disabled. A possible later opt-in schedule is once daily when ledger data changed. Before enabling it, resolve persistent folder access, key recovery on another device, retention and failure notifications.
 
+</details>
+
 ## B1 · File contract
 
-A .finosha file contains an encrypted envelope. Its public header identifies Finosha, envelope version 1 and the parameters required for decryption. Authenticate the header with the ciphertext. B2 must specify the exact bytes, algorithm suite, resource limits and compatibility test vectors before shipping. Never write the plaintext example format to user storage.
+A .finosha file contains an encrypted envelope. Its public header identifies Finosha, envelope version 1 and the parameters required for decryption. Authenticate the header with the ciphertext. A future implementation must specify the exact bytes, algorithm suite, resource limits and compatibility test vectors before shipping. Never write the plaintext example format to user storage.
 
 The encrypted content is one UTF-8 JSON object. Payload version, envelope version and Room schema version evolve independently. Reject unsupported versions without writing. Preserve the v1 fixture for future migration tests. A changed field meaning or shape requires a new payload version and a tested reader or migration.
 
