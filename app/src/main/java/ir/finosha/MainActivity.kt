@@ -1,6 +1,16 @@
 package ir.finosha
 
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.activity.viewModels
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import ir.finosha.ui.account.AccountSetupScreen
+import ir.finosha.ui.account.AccountSetupViewModel
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -29,6 +39,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val setup by viewModels<AccountSetupViewModel>()
     @Inject lateinit var themeStore: ThemeStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +55,21 @@ class MainActivity : ComponentActivity() {
                     val bars = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT) { dark }
                     enableEdgeToEdge(bars, bars)
                 }
-                App(current, onThemeChange = { scope.launch { themeStore.save(it) } })
+                val state by setup.state.collectAsStateWithLifecycle()
+                var demo by rememberSaveable { mutableStateOf(false) }
+                BackHandler(demo) { demo = false }
+                App(current, onThemeChange = { scope.launch { themeStore.save(it) } },
+                    setupContent = { openThemes ->
+                        if (demo) {
+                            Column(Modifier.fillMaxSize().background(AppTheme.colors.canvas).statusBarsPadding()) {
+                                TextButton({ demo = false }) { Text("بازگشت به حساب • داده‌های نمونه") }
+                                SampleScreen(openThemes)
+                            }
+                        } else {
+                            AccountSetupScreen(state, setup::edit, setup::submit, setup::load,
+                                preview = { demo = true }, chooseTheme = openThemes)
+                        }
+                    })
             }
         }
     }
@@ -54,19 +79,28 @@ private const val TRANSPARENT = android.graphics.Color.TRANSPARENT
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun App(theme: ThemeChoice, onThemeChange: (ThemeChoice) -> Unit) = AppTheme(theme) {
+fun App(
+    theme: ThemeChoice,
+    onThemeChange: (ThemeChoice) -> Unit,
+    setupContent: @Composable (() -> Unit) -> Unit = { SampleScreen(it) },
+) = AppTheme(theme) {
     var pickingTheme by rememberSaveable { mutableStateOf(false) }
-    val ledger = remember { sampleLedger() }
-    HomeScreen(
-        accountName = "حساب حقوق",
-        bankName = "بانک ملت",
-        ledger = ledger,
-        onOpenThemes = { pickingTheme = true },
-        onAddEntry = {}, // The entry form is the next step.
-    )
+    setupContent { pickingTheme = true }
     if (pickingTheme) {
         ModalBottomSheet(onDismissRequest = { pickingTheme = false }) {
             ThemePicker(theme, onThemeChange)
         }
     }
+}
+
+@Composable
+private fun SampleScreen(openThemes: () -> Unit) {
+    val ledger = remember { sampleLedger() }
+    HomeScreen(
+        accountName = "حساب حقوق",
+        bankName = "بانک ملت",
+        ledger = ledger,
+        onOpenThemes = openThemes,
+        onAddEntry = {}, // The entry form is the next step.
+    )
 }

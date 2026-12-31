@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. Next is M1.4, the account setup screen. The dashboard still uses sample data.
+**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. M1.4 adds first-account setup and an offline summary. M1.5 will connect the live ledger to the dashboard.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -77,11 +77,20 @@ Use fictional amounts in toman.
 - [LedgerRepository](../../app/src/main/java/ir/finosha/domain/LedgerRepository.kt) exposes accounts, an observable ledger, account creation and confirmed writes. Callers use integer-backed Rial values and domain models.
 - [RoomLedgerRepository](../../app/src/main/java/ir/finosha/data/RoomLedgerRepository.kt) reads account and entry rows together. An unknown account emits null. A new subscription immediately reads the current state. Each invalidation re-reads one account and suppresses identical snapshots.
 - [AppModule](../../app/src/main/java/ir/finosha/di/AppModule.kt) binds a single repository, database and theme store per application. The activity already uses the injected theme store. Keep database access out of composables.
-- [Repository tests](../../app/src/test/java/ir/finosha/data/RoomLedgerRepositoryTest.kt) exercise Hilt bindings against Room with Robolectric. The account setup ViewModel will consume the interface in M1.4.
+- [Repository tests](../../app/src/test/java/ir/finosha/data/RoomLedgerRepositoryTest.kt) exercise Hilt bindings against Room with Robolectric. The account setup ViewModel consumes the interface.
+
+## M1.4 · First account setup
+
+[AccountSetupViewModel](../../app/src/main/java/ir/finosha/ui/account/AccountSetupViewModel.kt) loads the first saved account. If it finds none, the [setup screen](../../app/src/main/java/ir/finosha/ui/account/AccountSetupScreen.kt) offers manual creation. A read failure shows a retry action. The first account uses a stable primary key to prevent duplicate creation.
+
+- Enter a bank, account name, amount and local Jalali opening date and time. Switch units to convert the entered amount exactly. Confirm a negative opening before saving.
+- Optional details include the last four card digits, account suffix, palette ID and notes. Save only fictional data until backup is available.
+- Close and reopen offline. Verify the opening summary loads. The separately labeled sample dashboard contains fictional entries and never writes to the account.
+- Run the [account tests](../../app/src/test/java/ir/finosha/ui/account/AccountSetupTest.kt) with the app test suite. Account editing, live transaction history and entry creation remain outside this step.
 
 ## Technical design
 
-**Next demo.** Create the first account, close the app and reopen it offline. Verify the saved name, bank, opening amount and timestamp.
+**Next demo.** Observe the saved account ledger on the dashboard. Show an empty transaction list until real entries exist.
 
 1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
 2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.
