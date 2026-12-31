@@ -1,0 +1,57 @@
+{
+  "format": "ir.finosha.ledger",
+  "version": 1,
+  "createdAt": "2026-12-04T10:00:00Z",
+  "account": {
+    "id": "primary",
+    "name": "نمونه",
+    "bank": "بانک نمونه",
+    "openingRials": "100000",
+    "openedAt": "2026-12-01T10:00:00Z",
+    "cardLastFour": null,
+    "accountSuffix": null,
+    "color": null,
+    "description": null
+  },
+  "entries": [
+    {
+      "accountId": "primary",
+      "id": "test-1",
+      "type": "EXPENSE",
+      "changeRials": "-10000",
+      "occurredAt": "2026-12-02T10:00:00Z",
+      "title": null,
+      "description": null,
+      "deletedAt": "2026-12-03T10:00:00Z"
+    }
+  ],
+  "history": [
+    {
+      "sequence": "1",
+      "accountId": "primary",
+      "entryId": null,
+      "operation": "CREATE_ACCOUNT",
+      "recordedAt": "2026-12-01T10:00:00Z",
+      "beforeJson": null,
+      "afterJson": "{\"id\":\"primary\",\"name\":\"نمونه\",\"bank\":\"بانک نمونه\",\"openingRials\":100000,\"openedAt\":\"2026-12-01T10:00:00Z\"}"
+    },
+    {
+      "sequence": "2",
+      "accountId": "primary",
+      "entryId": "test-1",
+      "operation": "ADD",
+      "recordedAt": "2026-12-02T10:00:00Z",
+      "beforeJson": null,
+      "afterJson": "{\"id\":\"test-1\",\"type\":\"EXPENSE\",\"changeRials\":-10000,\"occurredAt\":\"2026-12-02T10:00:00Z\"}"
+    },
+    {
+      "sequence": "3",
+      "accountId": "primary",
+      "entryId": "test-1",
+      "operation": "DELETE",
+      "recordedAt": "2026-12-03T10:00:00Z",
+      "beforeJson": "{\"id\":\"test-1\",\"type\":\"EXPENSE\",\"changeRials\":-10000,\"occurredAt\":\"2026-12-02T10:00:00Z\"}",
+      "afterJson": "{\"id\":\"test-1\",\"type\":\"EXPENSE\",\"changeRials\":-10000,\"occurredAt\":\"2026-12-02T10:00:00Z\",\"deletedAt\":\"2026-12-03T10:00:00Z\"}"
+    }
+  ]
+}

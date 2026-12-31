@@ -1,13 +1,13 @@
 # Dashboard MVP
 
-**Resume here → [M1.7 phone check](01-account.md#m17-review), then Backup · export and restore**
+**Resume here → [M1.7 phone check](01-account.md#m17-review), then [B2 · encrypted export](backup/README.md)**
 
 These are proposed build steps within phase A. Each ends with a demonstration on a phone. Only expand the next step when work on it begins. Keep its decisions, examples and open question together. After a demo, record the result and move the link above.
 
 | Step | Demo |
 | --- | --- |
 | M1 · One account | Create an account, record a purchase, correct it and reopen offline. |
-| Backup | Export the data, reinstall and restore it. Required before anyone uses the app for real records. |
+| [Backup](backup/README.md) | Export the data, reinstall and restore it. Required before anyone uses the app for real records. |
 | M2 · One bank | Import a supported SMS once, even if scanned twice. Flag an ambiguous account for review. |
 | M3 · Multiple accounts | Show dated balances and a combined total. Move money between accounts without counting it as spending. |
 | Installment comparison | Enter a cash price, down payment, installments and an assumed inflation rate. Compare the real cost of both options. Independent of SMS, so it may move ahead of M3. |

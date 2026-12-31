@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Finosha decrypted ledger v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "createdAt",
+    "account",
+    "entries",
+    "history"
+  ],
+  "properties": {
+    "format": {
+      "const": "ir.finosha.ledger"
+    },
+    "version": {
+      "const": 1
+    },
+    "createdAt": {
+      "$ref": "#/$defs/instant"
+    },
+    "account": {
+      "$ref": "#/$defs/account"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      },
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "rials": {
+      "type": "string",
+      "pattern": "^(0|-?[1-9][0-9]{0,18})$"
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "bank",
+        "openingRials",
+        "openedAt",
+        "cardLastFour",
+        "accountSuffix",
+        "color",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "const": "primary"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bank": {
+          "type": "string",
+          "minLength": 1
+        },
+        "openingRials": {
+          "$ref": "#/$defs/rials"
+        },
+        "openedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "cardLastFour": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}$"
+        },
+        "accountSuffix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "id",
+        "type",
+        "changeRials",
+        "occurredAt",
+        "title",
+        "description",
+        "deletedAt"
+      ],
+      "properties": {
+        "accountId": {
+          "const": "primary"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "INCOME",
+            "EXPENSE",
+            "ADJUSTMENT"
+          ]
+        },
+        "changeRials": {
+          "$ref": "#/$defs/rials"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deletedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sequence",
+        "accountId",
+        "entryId",
+        "operation",
+        "recordedAt",
+        "beforeJson",
+        "afterJson"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$"
+        },
+        "accountId": {
+          "const": "primary"
+        },
+        "entryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "operation": {
+          "enum": [
+            "CREATE_ACCOUNT",
+            "CORRECT_OPENING",
+            "ADD",
+            "EDIT",
+            "DELETE",
+            "RESTORE"
+          ]
+        },
+        "recordedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "beforeJson": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "afterJson": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
