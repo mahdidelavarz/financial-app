@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.finosha.ui.home.HomeScreen
+import ir.finosha.ui.entry.EntryDraft
+import ir.finosha.ui.entry.EntrySheet
+import ir.finosha.ui.entry.EntryViewModel
 import ir.finosha.ui.account.SetupState
 import ir.finosha.ui.account.AccountSetupScreen
 import ir.finosha.ui.account.AccountSetupViewModel
@@ -32,6 +35,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val editor by viewModels<EntryViewModel>()
     private val setup by viewModels<AccountSetupViewModel>()
     @Inject lateinit var themeStore: ThemeStore
 
@@ -56,7 +60,14 @@ class MainActivity : ComponentActivity() {
                         )
                         is SetupState.Ready -> {
                             val account = screen.snapshot.account
-                            HomeScreen(account.name, account.bank, screen.snapshot.ledger, openThemes)
+                            HomeScreen(account.name, account.bank, screen.snapshot.ledger, openThemes,
+                                onEntry = { entry, unit -> editor.open(EntryDraft.start(account, unit, entry)) },
+                                onOpening = { unit -> editor.open(EntryDraft.start(account, unit, opening = true)) },
+                            )
+                            val editing by editor.state.collectAsStateWithLifecycle()
+                            editing?.let {
+                                EntrySheet(it, editor::edit, editor::submit, editor::requestDelete, editor::close)
+                            }
                         }
                     }
                 }

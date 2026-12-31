@@ -67,4 +67,112 @@ class LiveDashboardTest {
         compose.onNodeWithContentDescription("نمایش مانده").performClick()
         awaitText("۱۲٬۰۰۰")
     }
+
+    private fun startAccount() {
+        runBlocking {
+            repository.createAccount(Account("primary", "خانه", "ملی",
+                Opening(Rial(100000), Instant.parse("2026-12-23T09:00:00Z"))))
+        }
+        awaitText("۱۰٬۰۰۰")
+    }
+
+    private fun click(tag: String) {
+        val node = compose.onNodeWithTag(tag)
+        if (tag.startsWith("entry-")) node.performScrollTo()
+        node.performClick()
+    }
+
+    private fun fill(tag: String, value: String) {
+        compose.onNodeWithTag("entry-" + tag).performScrollTo().performTextReplacement(value)
+    }
+
+    private fun awaitClosed() {
+        compose.waitUntil(15000) { compose.onAllNodesWithTag("entry-save").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun createEditDeleteRestoreFromDashboard() {
+        startAccount()
+        click("add-entry")
+        fill("amount", "۲۰۰۰")
+        fill("title", "رفت و آمد")
+        fill("notes", "مسیر خانه")
+        click("entry-save")
+        awaitClosed()
+        awaitText("۸٬۰۰۰")
+        compose.onNodeWithText("رفت و آمد").performClick()
+        compose.onNodeWithTag("entry-notes").assertTextContains("مسیر خانه")
+        fill("amount", "3000")
+        click("entry-save")
+        awaitClosed()
+        awaitText("۷٬۰۰۰")
+        compose.onNodeWithText("رفت و آمد").performClick()
+        click("entry-delete")
+        compose.onNodeWithTag("confirm-change").performClick()
+        awaitClosed()
+        awaitText("۱۰٬۰۰۰")
+        click("toggle-deleted")
+        compose.onNodeWithText("رفت و آمد").performClick()
+        click("entry-save")
+        awaitClosed()
+        awaitText("۷٬۰۰۰")
+        click("toggle-deleted")
+        compose.activityRule.scenario.recreate()
+        awaitText("رفت و آمد")
+        awaitText("۷٬۰۰۰")
+        runBlocking {
+            val dao = database.ledgerDao()
+            Assert.assertEquals(1, dao.entries("primary").size)
+            Assert.assertEquals(5, dao.history("primary").size)
+        }
+    }
+
+    @Test fun invalidAndCancelledWritesAreNotSaved() {
+        startAccount()
+        click("add-entry")
+        fill("amount", "0")
+        click("entry-save")
+        compose.onNodeWithTag("entry-error").assertExists()
+        fill("amount", "۱۲۰۰۰")
+        fill("date", "1404/01/02")
+        click("entry-save")
+        awaitText("زودترین زمان مجاز")
+        fill("date", "1405/11/01")
+        click("entry-save")
+        awaitText("−۲٬۰۰۰")
+        compose.onNodeWithTag("cancel-change").performClick()
+        runBlocking { Assert.assertEquals(1, database.ledgerDao().history("primary").size) }
+        click("entry-save")
+        awaitText("تأیید مانده منفی")
+        compose.onNodeWithTag("confirm-change").performClick()
+        awaitClosed()
+        awaitText("−۲٬۰۰۰")
+    }
+
+    @Test fun incomeAdjustmentAndOpeningCorrectionUseSeparateOperations() {
+        startAccount()
+        click("add-entry")
+        compose.onNodeWithText("درآمد").performClick()
+        fill("amount", "۵۰۰")
+        click("entry-save")
+        awaitClosed()
+        awaitText("۱۰٬۵۰۰")
+        click("add-entry")
+        compose.onNodeWithText("تعدیل").performClick()
+        compose.onNodeWithText("کاهش").performClick()
+        fill("amount", "200.1")
+        click("entry-save")
+        awaitClosed()
+        awaitText("۱۰٬۲۹۹٫۹")
+        click("opening-edit")
+        fill("amount", "20000")
+        click("entry-save")
+        awaitClosed()
+        awaitText("۲۰٬۲۹۹٫۹")
+        runBlocking {
+            val ledger = database.ledgerDao().ledger("primary")
+            Assert.assertEquals(Rial(5000), ledger.income)
+            Assert.assertEquals(Rial.ZERO, ledger.expenses)
+            Assert.assertEquals(2, ledger.entries.size)
+        }
+    }
 }

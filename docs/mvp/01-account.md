@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. M1.5 connects the first account to the live dashboard. M1.6 will add manual transaction controls.
+**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. M1.5 connects the first account to the live dashboard. M1.6 adds manual transaction controls. M1.7 is the final integration review.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -93,13 +93,21 @@ Use fictional amounts in toman.
 The initial screen observes the primary account key used in M1.4. A missing account opens setup. A failed read shows a retry action. After creation, the committed Room snapshot switches the screen to [HomeScreen](../../app/src/main/java/ir/finosha/ui/home/HomeScreen.kt).
 
 - Show the saved account name, bank, Jalali opening time and current calculated balance. Switching units changes only presentation. Hiding the balance must survive a ledger update.
-- Show active transactions newest first. If none exist, show an empty state. Fictional data is confined to previews and tests. Entry controls are deferred to M1.6.
+- Show active transactions newest first. If none exist, show an empty state. Fictional data is confined to previews and tests. Tap an active row to edit it or open the deleted list to restore a row.
 - [LiveDashboardTest](../../app/src/test/java/ir/finosha/ui/LiveDashboardTest.kt) drives Room through the repository while the activity stays open. The setup tests cover creation and activity recreation.
 - This release uses schema v1 unchanged. A first-account dashboard does not yet support account selection or backup.
 
+## M1.6 · Manual transactions
+
+- From the dashboard, use ثبت تراکنش to add an expense, income or adjustment. The account and current display unit come from the dashboard. Enter a positive magnitude and choose the direction for an adjustment. A title and notes are optional.
+- Tap a row to edit or soft-delete it. Confirm deletion separately. Open حذف‌شده‌ها to restore an item. Deleted entries do not count toward the current balance.
+- Use اصلاح موجودی اولیه for an incorrect starting amount or timestamp. This operation does not add a transaction. A starting amount of zero is valid.
+- [EntryViewModel](../../app/src/main/java/ir/finosha/ui/entry/EntryViewModel.kt) keeps the draft and the exact change awaiting confirmation. If a write would worsen a negative balance, the [editor](../../app/src/main/java/ir/finosha/ui/entry/EntrySheet.kt) presents the projected amount. Cancellation leaves the ledger untouched. Room validates the projection again when confirmed.
+- Account setup and transaction entry use the same local Jalali parser. A new entry defaults to the current minute. Edits retain the original timestamp precision when the displayed date and time are unchanged.
+
 ## Technical design
 
-**Next demo.** Enter a purchase from the dashboard, edit it, delete it and restore it. Verify the derived balance after each step and reopen offline.
+**M1.7 review.** Run the acceptance checks above, including process restarts and recovery on a device. Export and restore remain separate work before storing real financial records.
 
 1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
 2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.

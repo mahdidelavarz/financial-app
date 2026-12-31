@@ -2,6 +2,9 @@ package ir.finosha.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,10 +63,13 @@ fun HomeScreen(
     bankName: String,
     ledger: Ledger,
     onOpenThemes: () -> Unit,
+    onEntry: (Entry?, CurrencyUnit) -> Unit = { _, _ -> },
+    onOpening: (CurrencyUnit) -> Unit = {},
 ) {
     var unit by rememberSaveable { mutableStateOf(CurrencyUnit.TOMAN) }
-    val recent = remember(ledger.entries) {
-        ledger.entries.filter { it.isActive }.sortedByDescending { it.occurredAt }
+    var deleted by rememberSaveable { mutableStateOf(false) }
+    val recent = remember(ledger.entries, deleted) {
+        ledger.entries.filter { it.isActive != deleted }.sortedByDescending { it.occurredAt }
     }
     val colors = AppTheme.colors
     Column(
@@ -99,17 +105,21 @@ fun HomeScreen(
                         Text(if (unit == CurrencyUnit.TOMAN) "نمایش به ریال" else "نمایش به تومان")
                     }
                 }
-                Text(
-                    "تراکنش‌ها",
-                    Modifier.padding(top = 12.dp, bottom = 8.dp),
-                    color = colors.text,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                TextButton({ onOpening(unit) }, Modifier.testTag("opening-edit")) {
+                    Text("اصلاح موجودی اولیه")
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (deleted) "حذف‌شده‌ها" else "تراکنش‌ها", Modifier.weight(1f),
+                        color = colors.text, style = MaterialTheme.typography.titleMedium)
+                    TextButton({ deleted = !deleted }, Modifier.testTag("toggle-deleted")) {
+                        Text(if (deleted) "بازگشت به تراکنش‌ها" else "حذف‌شده‌ها")
+                    }
+                }
             }
             if (recent.isEmpty()) {
                 item {
                     Text(
-                        "هنوز تراکنشی ثبت نشده است",
+                        if (deleted) "تراکنش حذف‌شده‌ای ندارید" else "هنوز تراکنشی ثبت نشده است",
                         Modifier.fillMaxWidth().testTag("empty-ledger")
                             .background(colors.surface, RoundedCornerShape(16.dp)).padding(24.dp),
                         textAlign = TextAlign.Center,
@@ -118,7 +128,18 @@ fun HomeScreen(
                     )
                 }
             }
-            items(recent, key = { it.id }) { TransactionRow(it, unit) }
+            items(recent, key = { it.id }) { entry ->
+                TransactionRow(entry, unit) { onEntry(entry, unit) }
+            }
+        }
+        if (!deleted) {
+            Button({ onEntry(null, unit) },
+                Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 52.dp).testTag("add-entry"),
+                shape = RoundedCornerShape(16.dp)) {
+                Icon(painterResource(R.drawable.ic_add), null)
+                Spacer(Modifier.width(8.dp))
+                Text("ثبت تراکنش")
+            }
         }
     }
 }
@@ -189,7 +210,7 @@ private fun DrawScope.drawCardLines(color: Color) {
 }
 
 @Composable
-private fun TransactionRow(entry: Entry, unit: CurrencyUnit) {
+private fun TransactionRow(entry: Entry, unit: CurrencyUnit, onClick: () -> Unit) {
     val colors = AppTheme.colors
     val typeLabel = when (entry.type) {
         EntryType.INCOME -> "درآمد"
@@ -211,6 +232,7 @@ private fun TransactionRow(entry: Entry, unit: CurrencyUnit) {
             .fillMaxWidth()
             .background(colors.surface, RoundedCornerShape(16.dp))
             .border(1.dp, colors.line, RoundedCornerShape(16.dp))
+            .clickable(onClickLabel = if (entry.isActive) "ویرایش" else "بازیابی", onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,

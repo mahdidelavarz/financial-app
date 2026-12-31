@@ -1,14 +1,12 @@
 package ir.finosha.ui.account
 
-import android.icu.text.SimpleDateFormat
-import android.icu.util.TimeZone
-import android.icu.util.ULocale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.finosha.domain.*
 import ir.finosha.ui.components.toJalali
-import java.text.ParsePosition
+import ir.finosha.ui.components.parseJalali
+import ir.finosha.ui.components.latin
 import java.time.Instant
 import java.time.ZoneId
 import javax.inject.Inject
@@ -49,7 +47,7 @@ data class AccountDraft(
         if (name.isBlank()) return Validation.Error("نام حساب را وارد کنید")
         if (bank.isBlank()) return Validation.Error("نام بانک را وارد کنید")
         val value = parseAmount(amount, unit) ?: return Validation.Error("مبلغ با واحد انتخابی سازگار نیست")
-        val stamp = parseOpening(date, time, zone) ?: return Validation.Error("تاریخ شمسی یا ساعت معتبر نیست")
+        val stamp = parseJalali(date, time, zone) ?: return Validation.Error("تاریخ شمسی یا ساعت معتبر نیست")
         val digits = card.trim().latin()
         if (digits.isNotEmpty() && !Regex("[0-9]{4}").matches(digits)) {
             return Validation.Error("فقط چهار رقم آخر کارت را وارد کنید")
@@ -71,19 +69,6 @@ data class AccountDraft(
 sealed interface Validation {
     data class Error(val message: String) : Validation
     data class Valid(val account: Account) : Validation
-}
-
-private fun String.latin() = map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
-
-private fun parseOpening(date: String, time: String, zone: ZoneId): Instant? {
-    val input = date.trim().latin() + "  " + time.trim().latin()
-    if (!Regex("[0-9]{4}/[0-9]{2}/[0-9]{2}  [0-9]{2}:[0-9]{2}").matches(input)) return null
-    val parser = SimpleDateFormat("yyyy/MM/dd  HH:mm", ULocale("fa_IR@calendar=persian"))
-    parser.timeZone = TimeZone.getTimeZone(zone.id)
-    parser.isLenient = false
-    val pos = ParsePosition(0)
-    val instant = parser.parse(input, pos)?.toInstant() ?: return null
-    return instant.takeIf { pos.index == input.length && it.toJalali(zone).latin() == input }
 }
 
 sealed interface SetupState {
