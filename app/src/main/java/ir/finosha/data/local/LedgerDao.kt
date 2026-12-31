@@ -8,6 +8,76 @@ import org.json.JSONObject
 
 @Dao
 abstract class LedgerDao {
+    @Query("SELECT * FROM entries WHERE id = :key OR id = :feeKey")
+    protected abstract suspend fun linked(key: String, feeKey: String): List<EntryRow>
+
+    @Transaction
+    open suspend fun transfer(change: TransferChange, confirmedRials: Long? = null): WriteResult {
+        val now = Instant.now()
+        val operation = when (change) {
+            is TransferChange.Create -> Operation.ADD
+            is TransferChange.SetDeleted -> if (change.deleted) Operation.DELETE else Operation.RESTORE
+        }
+        val changes = when (change) {
+            is TransferChange.Create -> with(change) {
+                val source = requireNotNull(account(from))
+                val target = requireNotNull(account(to))
+                val rows = buildList {
+                    add(Entry(key, EntryType.TRANSFER, -amount, at, "انتقال به ${target.name} · ${target.bank}").toRow(from))
+                    add(Entry(key, EntryType.TRANSFER, amount, at, "انتقال از ${source.name} · ${source.bank}").toRow(to))
+                    if (fee > Rial.ZERO) {
+                        add(Entry("$key:fee", EntryType.EXPENSE, -fee, at, "کارمزد انتقال به ${target.name}").toRow(from))
+                    }
+                }
+                val existing = linked(key, "$key:fee")
+                if (existing.isNotEmpty()) {
+                    require(existing.toSet() == rows.toSet())
+                    return WriteResult.Saved
+                }
+                rows.map { it.accountId to LedgerChange.Add(it.toEntry()) }
+            }
+            is TransferChange.SetDeleted -> with(change) {
+                require(key.startsWith("transfer:"))
+                val rows = linked(key, "$key:fee")
+                require(rows.count { it.id == key && it.type == EntryType.TRANSFER } == 2)
+                rows.map {
+                    val action = if (deleted) LedgerChange.Delete(it.id, now) else LedgerChange.Restore(it.id)
+                    it.accountId to action
+                }
+            }
+        }
+
+        // Preview every affected ledger before writing. A rejection returns normally from Room.
+        val pending = mutableListOf<Pair<EntryRow, AuditLog>>()
+        var warning: Rial? = null
+        for ((id, actions) in changes.groupBy({ it.first }, { it.second })) {
+            var current = ledger(id)
+            for (action in actions) {
+                val result = current.preview(action)
+                if (result is Preview.Rejected) return WriteResult.Rejected(result.reason)
+                check(result is Preview.Ready)
+                if (result.needsConfirmation) warning = result.balance
+                val key = when (action) {
+                    is LedgerChange.Add -> action.entry.id
+                    is LedgerChange.Delete -> action.entryId
+                    is LedgerChange.Restore -> action.entryId
+                    else -> error("Invalid transfer action")
+                }
+                val before = current.entries.find { it.id == key }
+                current = result.ledger
+                val after = current.entries.single { it.id == key }
+                pending += after.toRow(id) to AuditLog(accountId = id, entryId = key, operation = operation,
+                    recordedAt = now, beforeJson = before?.snapshot(), afterJson = after.snapshot())
+            }
+        }
+        warning?.let { if (it.value != confirmedRials) return WriteResult.Confirm(it) }
+        for ((row, log) in pending) {
+            if (operation == Operation.ADD) insertEntry(row) else check(updateEntry(row) == 1)
+            audit(log)
+        }
+        return WriteResult.Saved
+    }
+
     @Query("SELECT * FROM accounts ORDER BY rowid")
     abstract suspend fun accountRows(): List<AccountRow>
 
@@ -77,6 +147,7 @@ abstract class LedgerDao {
             }
             val before = current.entries.find { it.id == key }
             val after = result.ledger.entries.single { it.id == key }
+            require(after.transferKey == null && after.type != EntryType.TRANSFER)
             val row = after.toRow(id)
             if (before == null) insertEntry(row) else check(updateEntry(row) == 1)
             audit(AuditLog(accountId = id, entryId = key, operation = action,

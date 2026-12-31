@@ -281,4 +281,22 @@ class LiveDashboardTest {
             Assert.assertEquals(2, database.ledgerDao().history(other.id).size)
         }
     }
+
+    @Test fun transferFromSelectedAccountChangesTotalOnlyByFee() {
+        startAccount()
+        runBlocking {
+            repository.createAccount(Account("other", "سفر", "ملت", Opening(Rial(20000), Instant.EPOCH)))
+        }
+        awaitText("۱۲٬۰۰۰")
+        click("add-transfer")
+        click("transfer-to-other")
+        compose.onNodeWithTag("transfer-amount").performScrollTo().performTextReplacement("۱۰۰۰")
+        compose.onNodeWithTag("transfer-fee").performScrollTo().performTextReplacement("۵")
+        compose.onNodeWithTag("transfer-submit").performScrollTo().performClick()
+        awaitText("۱۱٬۹۹۵")
+        runBlocking {
+            Assert.assertEquals(Rial(89950), database.ledgerDao().ledger("primary").balance)
+            Assert.assertEquals(Rial(30000), database.ledgerDao().ledger("other").balance)
+        }
+    }
 }

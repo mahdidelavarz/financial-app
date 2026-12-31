@@ -24,6 +24,8 @@ sealed interface WriteResult {
 }
 
 interface LedgerRepository {
+    suspend fun transfer(change: TransferChange, confirmed: Rial? = null): WriteResult
+
     fun observePortfolio(): Flow<Portfolio>
 
     fun observeAccounts(): Flow<List<Account>>

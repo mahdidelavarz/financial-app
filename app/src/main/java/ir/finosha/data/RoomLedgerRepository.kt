@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import ir.finosha.data.local.AccountRow
 import ir.finosha.data.local.FinanceDatabase
 import ir.finosha.domain.Account
+import ir.finosha.domain.TransferChange
 import ir.finosha.domain.Portfolio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -45,6 +46,9 @@ class RoomLedgerRepository @Inject constructor(
         }.distinctUntilChanged()
 
     override suspend fun createAccount(account: Account) = dao.create(account.toRow())
+
+    override suspend fun transfer(change: TransferChange, confirmed: Rial?) =
+        dao.transfer(change, confirmed?.value)
 
     override suspend fun commit(
         accountId: String,

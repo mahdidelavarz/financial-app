@@ -6,6 +6,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.finosha.ui.home.HomeScreen
 import ir.finosha.ui.sms.SmsSourceSheet
 import ir.finosha.data.sms.MehrImporter
+import ir.finosha.ui.entry.TransferSheet
+import ir.finosha.ui.entry.TransferViewModel
 import ir.finosha.ui.entry.EntryDraft
 import ir.finosha.ui.entry.EntrySheet
 import ir.finosha.ui.entry.EntryViewModel
@@ -37,6 +39,7 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val transfer by viewModels<TransferViewModel>()
     private val editor by viewModels<EntryViewModel>()
     private val setup by viewModels<AccountSetupViewModel>()
     @Inject internal lateinit var importer: MehrImporter
@@ -71,9 +74,15 @@ class MainActivity : ComponentActivity() {
                                 portfolio = screen.portfolio, selectedId = account.id,
                                 selectAccount = setup::select, addAccount = setup::addAccount,
                                 onSmsSource = { choosingSource = true },
-                                onEntry = { entry, unit -> editor.open(EntryDraft.start(account, unit, entry)) },
+                                onTransfer = { transfer.open(account, it) },
+                                onEntry = { entry, unit ->
+                                    if (entry?.transferKey != null) transfer.open(account, unit, entry)
+                                    else editor.open(EntryDraft.start(account, unit, entry))
+                                },
                                 onOpening = { unit -> editor.open(EntryDraft.start(account, unit, opening = true)) },
                             )
+                            val draft by transfer.state.collectAsStateWithLifecycle()
+                            draft?.let { TransferSheet(it, screen.portfolio, transfer) }
                             val editing by editor.state.collectAsStateWithLifecycle()
                             editing?.let {
                                 EntrySheet(it, editor::edit, editor::submit, editor::confirm, editor::requestDelete, editor::close)

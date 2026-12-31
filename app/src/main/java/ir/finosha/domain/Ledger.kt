@@ -5,7 +5,7 @@ import java.time.Instant
 
 data class Opening(val balance: Rial, val at: Instant)
 
-enum class EntryType { INCOME, EXPENSE, ADJUSTMENT }
+enum class EntryType { INCOME, EXPENSE, ADJUSTMENT, TRANSFER }
 
 /** What the user picks in the form. The sign of the stored change comes from here. */
 enum class EntryKind(val type: EntryType, val increases: Boolean) {
@@ -25,6 +25,7 @@ data class Entry(
     val description: String? = null,
     val deletedAt: Instant? = null,
 ) {
+    val transferKey get() = id.takeIf { it.startsWith("transfer:") }?.removeSuffix(":fee")
     val isActive get() = deletedAt == null
 
     init {

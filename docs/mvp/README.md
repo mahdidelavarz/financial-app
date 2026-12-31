@@ -1,6 +1,6 @@
 # Dashboard MVP
 
-**Resume here → [M3.2 · Transfers](03-accounts.md) · [M2.5.5 · Phone verification pending](02-device-check.md) · [M1 phone check pending](01-account.md#m17-review)**
+**Resume here → [M3.3 · SMS reconciliation](03-accounts.md) · [M2.5.5 · Phone verification pending](02-device-check.md) · [M1 phone check pending](01-account.md#m17-review)**
 
 These are proposed build steps within phase A. Each ends with a demonstration on a phone. Only expand the next step when work on it begins. Keep its decisions, examples and open question together. After a demo, record the result and move the link above.
 

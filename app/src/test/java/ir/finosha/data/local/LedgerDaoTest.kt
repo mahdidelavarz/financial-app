@@ -160,4 +160,58 @@ class LedgerDaoTest {
             }
         }
     }
+
+    private val move = TransferChange.Create("a", "b", Rial(800), Rial(10), at)
+
+    @Test fun linkedTransferAndFeeRoundTrip() = runBlocking {
+        dao.create(account.copy(id = "b"))
+        repeat(2) { assertEquals(WriteResult.Saved, dao.transfer(move)) }
+        val source = dao.ledger("a")
+        val target = dao.ledger("b")
+        assertEquals(Rial(191), source.balance)
+        assertEquals(Rial(1801), target.balance)
+        assertEquals(Rial(10), source.expenses)
+        assertEquals(Rial.ZERO, source.income + target.income + target.expenses)
+        for (entry in source.entries) {
+            assertTrue(runCatching { dao.commit("a", LedgerChange.Delete(entry.id, at)) }
+                .exceptionOrNull() is IllegalArgumentException)
+        }
+        dao.transfer(TransferChange.SetDeleted(move.key, true))
+        assertEquals(Rial(1001), dao.ledger("a").balance)
+        assertEquals(Rial(1001), dao.ledger("b").balance)
+        dao.transfer(TransferChange.SetDeleted(move.key, false))
+        assertEquals(source.entries, dao.ledger("a").entries)
+        assertEquals(target.entries, dao.ledger("b").entries)
+        assertEquals(7, dao.history("a").size)
+        assertEquals(4, dao.history("b").size)
+    }
+
+    @Test fun invalidDestinationNeverPostsSource() = runBlocking {
+        dao.create(account.copy(id = "b", openedAt = at.plusSeconds(1), openingRials = Long.MAX_VALUE))
+        assertEquals(WriteResult.Rejected(Rejection.BEFORE_OPENING), dao.transfer(move))
+        assertEquals(WriteResult.Rejected(Rejection.AMOUNT_TOO_LARGE), dao.transfer(move.copy(at = at.plusSeconds(1))))
+        assertTrue(dao.allEntries().isEmpty())
+    }
+
+    @Test fun confirmationIncludesFeeAndDetectsStaleBalance() = runBlocking {
+        dao.create(account.copy(id = "b"))
+        val large = move.copy(amount = Rial(1000))
+        assertEquals(WriteResult.Confirm(Rial(-9)), dao.transfer(large))
+        dao.commit("a", LedgerChange.Add(expense))
+        assertEquals(WriteResult.Confirm(Rial(-310)), dao.transfer(large, -9))
+        assertTrue(dao.entries("b").isEmpty())
+        assertEquals(WriteResult.Saved, dao.transfer(large, -310))
+        assertEquals(Rial(-310), dao.ledger("a").balance)
+    }
+
+    @Test fun targetFailureRollsBackSourceAndHistory() = runBlocking {
+        dao.create(account.copy(id = "b"))
+        db.openHelper.writableDatabase.execSQL("""
+            CREATE TRIGGER reject_target BEFORE INSERT ON entries WHEN NEW.accountId = 'b'
+            BEGIN SELECT RAISE(ABORT, 'target failed'); END
+        """.trimIndent())
+        assertTrue(runCatching { dao.transfer(move) }.exceptionOrNull() is SQLiteException)
+        assertTrue(dao.allEntries().isEmpty())
+        assertEquals(1, dao.history("a").size)
+    }
 }

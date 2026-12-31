@@ -71,6 +71,7 @@ fun HomeScreen(
     selectedId: String = "",
     selectAccount: (String) -> Unit = {},
     addAccount: () -> Unit = {},
+    onTransfer: (CurrencyUnit) -> Unit = {},
 ) {
     var unit by rememberSaveable { mutableStateOf(CurrencyUnit.TOMAN) }
     var visible by rememberSaveable { mutableStateOf(true) }
@@ -155,12 +156,17 @@ fun HomeScreen(
             }
         }
         if (!deleted) {
-            Button({ onEntry(null, unit) },
-                Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 52.dp).testTag("add-entry"),
-                shape = RoundedCornerShape(16.dp)) {
-                Icon(painterResource(R.drawable.ic_add), null)
-                Spacer(Modifier.width(8.dp))
-                Text("ثبت تراکنش")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if ((portfolio?.accounts?.size ?: 0) > 1) {
+                    TextButton({ onTransfer(unit) }, Modifier.testTag("add-transfer")) { Text("انتقال") }
+                }
+                Button({ onEntry(null, unit) },
+                    Modifier.weight(1f).padding(vertical = 10.dp).heightIn(min = 52.dp).testTag("add-entry"),
+                    shape = RoundedCornerShape(16.dp)) {
+                    Icon(painterResource(R.drawable.ic_add), null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("ثبت تراکنش")
+                }
             }
         }
     }
@@ -242,16 +248,19 @@ private fun TransactionRow(entry: Entry, unit: CurrencyUnit, onClick: () -> Unit
         EntryType.INCOME -> "درآمد"
         EntryType.EXPENSE -> "هزینه"
         EntryType.ADJUSTMENT -> "اصلاح موجودی"
+        EntryType.TRANSFER -> "انتقال"
     }
     val icon = when (entry.type) {
         EntryType.INCOME -> R.drawable.ic_income
         EntryType.EXPENSE -> R.drawable.ic_expense
         EntryType.ADJUSTMENT -> R.drawable.ic_adjustment
+        EntryType.TRANSFER -> R.drawable.ic_adjustment
     }
     val amountColor = when (entry.type) {
         EntryType.INCOME -> colors.income
         EntryType.EXPENSE -> colors.expense
         EntryType.ADJUSTMENT -> colors.text
+        EntryType.TRANSFER -> colors.text
     }
     Row(
         Modifier
