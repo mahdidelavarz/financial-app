@@ -24,6 +24,16 @@ Two layouts were transcribed from screenshots with fictional data. The four-line
 
 Output contains only the last four account digits, movement, reported balance, padded date and minute, and group flag. No raw message is retained by this parser. Unrecognized bodies return null. Screenshots do not verify raw Unicode order, sender identity or other bank variants.
 
+## User-selected SMS source · decision for M2.3 and M2.5
+
+1. From a manually created account, enable SMS import. Explain local processing and request access. On denial or cancellation leave manual entry available and do not associate a new sender.
+2. After permission, open an in-app picker of SMS conversations. Let the user select one transaction message. Use its underlying sender address, never a contact display name or a hardcoded bank number. Do not retain the body or log inbox content.
+3. Preview the sender, bank, masked account hint and movement. An OTP or unsupported message cannot confirm a transaction source. Ask for explicit confirmation before saving the association locally. Selection alone never imports the sample or previous messages.
+4. Allow changing or disconnecting the source in account settings. Disconnecting stops future intake for this account and preserves ledger history. Stop reading on permission revocation.
+5. A sender can serve several accounts. Filter by configured sender first, then validate the bank template and account hint. A sender match cannot authenticate a message. Never route a mismatch to the only configured account.
+
+Acceptance tests include two accounts sharing a sender, identical contact names with different addresses, an unselected sender with a valid body, cancelled setup, permission revocation and a selected sample encountered again in a later scan.
+
 ## M2.3 · Review gates
 
 Verify sender context before dispatch in Android intake. Match account suffixes only against account identifiers, never card digits. Require explicit review for collisions or missing hints. Validate Jalali dates including leap years in the bank time zone and handle minute precision at the opening boundary. Never post directly from a body match. Flag balance discrepancies without applying corrections.
