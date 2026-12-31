@@ -4,7 +4,8 @@ import ir.finosha.domain.*
 import java.time.Instant
 
 /** Only include active user-confirmed bindings for the Mehr Iran template. */
-internal data class MehrSource(val sender: String, val snapshot: AccountLedger)
+internal data class MehrBinding(val sender: String, val suffix: String? = null)
+internal data class MehrSource(val sender: String, val snapshot: AccountLedger, val confirmedSuffix: String? = null)
 
 internal sealed interface MehrReview {
     data object Ignored : MehrReview
@@ -35,11 +36,12 @@ internal fun reviewMehr(
     if (linked.isEmpty()) return MehrReview.Ignored
     val sms = parseMehrIran(body) ?: return MehrReview.Ignored
     val matches = linked.filter {
-        val suffix = it.snapshot.account.accountSuffix
-        if (suffix == null || suffix.length < 4 || !suffix.all(Char::isDigit)) {
+        val manual = normalizeSms(it.snapshot.account.accountSuffix.orEmpty().takeLast(4))
+        val hint = it.confirmedSuffix ?: manual
+        if (hint.length != 4 || !hint.all(Char::isDigit) || !hint.endsWith(manual)) {
             return MehrReview.Check.ACCOUNT_UNKNOWN
         }
-        normalizeSms(suffix.takeLast(4)) == sms.accountSuffix
+        hint == sms.accountSuffix
     }
     if (matches.isEmpty()) return MehrReview.Check.ACCOUNT_MISMATCH
     val snapshot = matches.singleOrNull()?.snapshot ?: return MehrReview.Check.MULTIPLE_ACCOUNTS

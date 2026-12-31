@@ -93,10 +93,9 @@ private fun AccountForm(form: SetupState.Form, edit: (AccountDraft?) -> Unit, su
         Box(Modifier.weight(1f)) { field("ساعت", "time", d.time) { edit(d.copy(time = it)) } }
     }
     Text("مثال ۱۴۰۵/۱۰/۰۲  •  ۱۲:۳۰", color = colors.textMuted, style = MaterialTheme.typography.bodySmall)
-    field("ارقام پایانی حساب", "suffix", d.suffix, KeyboardType.Number) { edit(d.copy(suffix = it)) }
-    Text("برای اسکن پیامک، چهار رقم آخر شماره حساب را وارد کنید، نه شماره کارت.", color = colors.textMuted, style = MaterialTheme.typography.bodySmall)
     TextButton({ extra = !extra }) { Text(if (extra) "بستن جزئیات" else "جزئیات اختیاری") }
     if (extra) {
+        field("ارقام پایانی حساب (اختیاری)", "suffix", d.suffix, KeyboardType.Number) { edit(d.copy(suffix = it)) }
         field("چهار رقم آخر کارت", "card", d.card, KeyboardType.Number) {
             if (it.length <= 4) edit(d.copy(card = it))
         }

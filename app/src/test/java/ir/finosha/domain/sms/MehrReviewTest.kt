@@ -69,4 +69,18 @@ class MehrReviewTest {
         assertEquals(Rial(1200), (review(source(), body = credit) as MehrReview.Projection).expected)
         assertEquals(Check.AMOUNT_OUT_OF_RANGE, review(source(balance = Long.MAX_VALUE), body = credit))
     }
+
+    @Test fun confirmedSampleReplacesMissingDigitsOnlyForThatAccount() {
+        val link = source(null).copy(confirmedSuffix = "5678")
+        assertTrue(review(link) is MehrReview.Projection)
+        assertEquals(Check.ACCOUNT_MISMATCH, review(link.copy(confirmedSuffix = "9999")))
+        assertEquals(Check.ACCOUNT_UNKNOWN, review(source("9999").copy(confirmedSuffix = "5678")))
+        assertEquals(Check.ACCOUNT_UNKNOWN, review(link.copy(confirmedSuffix = null)))
+    }
+
+    @Test fun handlesDirectionMarksBlankLinesAndLeadingSign() {
+        val body = sms.replace("200-", "\u200f− 200\u200e\n")
+        assertTrue(review(source(), body = body) is MehrReview.Projection)
+        assertEquals(MehrReview.Ignored, review(source(), body = sms.replace("200-", "-200+")))
+    }
 }

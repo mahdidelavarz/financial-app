@@ -8,7 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import ir.finosha.domain.sms.MehrBinding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -33,8 +33,9 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
     val context = LocalContext.current
     val store = remember { SmsSources(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    var sender by remember { mutableStateOf<String?>(null) }
-    var page by remember { mutableStateOf<SmsSources.Page?>(null) }
+    var binding by remember { mutableStateOf<MehrBinding?>(null) }
+    val sender = binding?.sender
+    var picking by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<SourceSample?>(null) }
     var confirmScan by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
@@ -46,7 +47,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
     fun unavailable() {
         confirmScan = false
         denied = true
-        page = null
+        picking = false
         selected = null
     }
 
@@ -69,23 +70,15 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
         }
     }
 
-    fun load(before: Long? = null) = runTask {
-        val result = store.page(before)
-        if (store.allowed()) {
-            denied = false
-            page = result
-        } else unavailable()
-    }
-
-    LaunchedEffect(account.id) { runTask { sender = store.sender(account.id) } }
+    LaunchedEffect(account.id) { runTask { binding = store.binding(account) } }
     LifecycleResumeEffect(Unit) {
         if (store.allowed()) denied = false
-        else if (page != null || selected != null || confirmScan) unavailable()
+        else if (picking || selected != null || confirmScan) unavailable()
         onPauseOrDispose { }
     }
     var requestingScan by remember { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (!it) unavailable() else if (requestingScan) confirmScan = true else load()
+        if (!it) unavailable() else if (requestingScan) confirmScan = true else picking = true
         requestingScan = false
     }
 
@@ -97,7 +90,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
             confirmButton = {
                 TextButton(onClick = {
                     confirmScan = false
-                    val address = sender ?: return@TextButton
+                    val address = binding ?: return@TextButton
                     runTask {
                         report = null
                         scanning = true
@@ -120,7 +113,9 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
 
     ModalBottomSheet(onDismissRequest = { if (!scanning) close() }) {
         val sample = selected
-        val current = page
+        if (picking && selected == null) {
+            InboxPicker(store, { picking = false }, { selected = it }, { unavailable() })
+        }
         LazyColumn(
             Modifier.fillMaxWidth().heightIn(max = 520.dp).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -143,40 +138,22 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                         Text("ارقام حساب با پیامک هم‌خوانی ندارد.", color = MaterialTheme.colorScheme.error)
                     } else {
                         if (match == SourceSample.Match.MISSING) {
-                            Text("ارقام حساب برای تطبیق کافی نیست. اتصال فقط فرستنده را ذخیره می‌کند و ثبت خودکار ممکن نیست.")
+                            Text("چهار رقم آخر حساب از همین پیامک خوانده شد. مطمئن شوید متعلق به این حساب است.")
                         }
-                        Text("با تأیید، فقط فرستنده ذخیره می‌شود. هیچ تراکنشی ثبت نمی‌شود.")
+                        Text("با تأیید، فرستنده و چهار رقم آخر حساب ذخیره می‌شوند. هیچ تراکنشی ثبت نمی‌شود.")
                         Button(onClick = {
                             runTask {
                                 store.connect(account, sample)
                                 report = null
-                                sender = sample.sender
+                                binding = MehrBinding(sample.sender, sample.candidate.accountSuffix)
                                 selected = null
-                                page = null
+                                picking = false
                             }
                         }, enabled = !busy, modifier = Modifier.testTag("sms-confirm")) {
                             Text("تأیید اتصال")
                         }
                     }
                     TextButton({ selected = null }, enabled = !busy) { Text("بازگشت به پیامک‌ها") }
-                }
-                current != null -> {
-                    item {
-                        Text(if (current.samples.isEmpty()) "در این بخش پیامک سازگار پیدا نشد."
-                            else "یک پیامک تراکنش مهر ایران را انتخاب کنید.")
-                    }
-                    current.samples.groupBy { it.sender }.forEach { (address, samples) ->
-                        item { Text(address, style = MaterialTheme.typography.titleMedium) }
-                        items(samples) { row ->
-                            OutlinedButton({ selected = row }, Modifier.fillMaxWidth(), enabled = !busy) {
-                                SampleSummary(row)
-                            }
-                        }
-                    }
-                    current.next?.let { next ->
-                        item { TextButton({ load(next) }, enabled = !busy) { Text("پیامک‌های قدیمی‌تر") } }
-                    }
-                    item { TextButton({ page = null }, enabled = !busy) { Text("انصراف از انتخاب") } }
                 }
                 else -> item {
                     report?.let { result ->
@@ -191,8 +168,8 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                         }
                     }
                     if (sender != null) {
-                        if (account.accountSuffix.orEmpty().length < 4) {
-                            Text("برای اسکن، حداقل چهار رقم پایانی حساب در مشخصات حساب لازم است.")
+                        if (binding?.suffix == null && account.accountSuffix.orEmpty().length < 4) {
+                            Text("برای تکمیل اتصال، یک پیامک تراکنش را دوباره انتخاب کنید.")
                         } else {
                             Button(onClick = {
                                 if (store.allowed()) confirmScan = true
@@ -214,7 +191,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                         }) { Text("تنظیمات برنامه") }
                     }
                     Button(onClick = {
-                        if (store.allowed()) load() else permission.launch(Manifest.permission.READ_SMS)
+                        if (store.allowed()) picking = true else permission.launch(Manifest.permission.READ_SMS)
                     }, enabled = !busy, modifier = Modifier.testTag("sms-pick")) {
                         Text(if (sender == null) "انتخاب پیامک" else "تغییر فرستنده")
                     }
@@ -223,7 +200,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                             runTask {
                                 store.disconnect(account.id)
                                 report = null
-                                sender = null
+                                binding = null
                             }
                         }, enabled = !busy) { Text("قطع اتصال") }
                     }

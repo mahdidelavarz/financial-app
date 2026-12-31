@@ -38,7 +38,7 @@ Acceptance tests include two accounts sharing a sender, identical contact names 
 
 [Review](../../app/src/main/java/ir/finosha/domain/sms/MehrReview.kt) receives confirmed Mehr account bindings. The [Android adapter](../../app/src/main/java/ir/finosha/data/sms/MehrSmsReviewer.kt) resolves the bank minute in Asia/Tehran. Source selection and persistence are in M2.5.1. Review UI is pending. No database writes occur here.
 
-Ignore unknown senders and unsupported bodies. A shared sender needs exactly one matching suffix. Missing or short account hints require review even if a different account matches. Never fall back to card digits. A minute entirely before opening is rejected. An opening within that minute or another active entry in it requires review.
+Ignore unknown senders and unsupported bodies. A shared sender needs exactly one matching suffix. Without a confirmed sample, missing or short account hints require review even if a different account matches. Never fall back to card digits. A minute entirely before opening is rejected. An opening within that minute or another active entry in it requires review.
 
 Compare reported balance with opening plus active changes strictly before the SMS minute plus the candidate. Return both values on discrepancy. This is provisional until M2.4 checks duplicates, processes a batch chronologically and revalidates against the current ledger in a transaction.
 
@@ -56,8 +56,8 @@ Process each batch by bank minute, then receipt time and row ID. Return a result
 
 ## M2.5 · Android intake
 
-1. **M2.5.1 · Source picker** (implemented, device verification pending). Open پیامک بانکی from the account header. Explain local processing before requesting READ_SMS. Browse pages of 250 inbox rows, grouped by sender after filtering for valid Mehr transaction templates. Only display summaries. Confirm to save one sender address per account in local DataStore. A missing or short account suffix cannot authorize posting. No import or listener is active.
-2. **M2.5.2 · Historical scan (implemented).** The user confirms a one-time import for the current account and its exact saved address. Require at least four account digits. Query inbox receipts from the opening instant, then validate bank minutes independently against the live ledger. Recheck permission and binding for each write. Unrelated or unsupported rows count as ignored. A stopped scan can be repeated because committed rows retain their source ID.
+1. **M2.5.1 · Source picker** (revised after device feedback). Show searchable inbox addresses without parsing or fetching message bodies. Load only the chosen conversation in pages of 50. Select a message manually, then parse and validate the date. Display the sender and account hint for confirmation. Save the address and four digits together per account. Disconnect removes both. Manual digits remain optional and conflicts block confirmation. Older bindings without a hint can be refreshed by reselecting a message. The picker never posts entries.
+2. **M2.5.2 · Historical scan (implemented).** The user confirms a one-time import for the current account and its exact saved address. Use the confirmed suffix or four manually supplied digits for legacy bindings. Query inbox receipts from the opening instant, then validate bank minutes independently against the live ledger. Recheck permission and binding for each write. Unrelated or unsupported rows count as ignored. A stopped scan can be repeated because committed rows retain their source ID.
 3. **M2.5.3 · Live intake.** Use the same persisted inbox identities as scans.
 4. **M2.5.4 · Review screen.** Surface discrepancies and ambiguous records.
 5. **M2.5.5 · Device checks.** Test denial, revoked access, settings return, cancellation, older pages, replacement, disconnect, rotation and offline restart. Check distribution policy and installer restrictions before release.
@@ -66,7 +66,7 @@ Disconnecting clears the binding. It does not revoke the OS permission. Access c
 
 ### Historical scan test
 
-Use the debug build with `-PisolatedScan=true` for a separate Finosha Scan installation. Set up the account in rials with the last four account digits and a known opening balance immediately before the first test transaction. Use Tehran local time. In پیامک بانکی select a Mehr transaction, verify its sender, then choose بررسی پیامک‌های قبلی and confirm. A report separates saves, duplicates, balance discrepancies, review, pre-opening and ignored messages. Confirm the balance against the SMS and repeat the scan. Previously imported rows should now count as duplicates. Try a revoked permission and a mismatched sample too.
+Use the debug build with `-PisolatedScan=true` for a separate Finosha Scan installation. Set up the account in rials without typing account digits and with a known opening balance immediately before the first test transaction. Use Tehran local time. In پیامک بانکی select a Mehr transaction, verify its sender, then choose بررسی پیامک‌های قبلی and confirm. A report separates saves, duplicates, balance discrepancies, review, pre-opening and ignored messages. Confirm the balance against the SMS and repeat the scan. Previously imported rows should now count as duplicates. Try a revoked permission and a mismatched sample too.
 
 The report lasts only while the sheet is open. Keep it open during import. Interrupted scans can leave partial progress. Per-message resolution is M2.5.4. No live listener is enabled.
 

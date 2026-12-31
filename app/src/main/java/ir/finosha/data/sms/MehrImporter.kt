@@ -29,7 +29,7 @@ internal class MehrImporter @Inject constructor(private val database: FinanceDat
     // Map of account IDs to user-selected Mehr senders. Reload bindings per transaction.
     suspend fun importBatch(
         messages: List<InboxSms>,
-        bindings: suspend () -> Map<String, String>,
+        bindings: suspend () -> Map<String, MehrBinding>,
     ): List<Pair<String, ImportResult>> {
         val zone = ZoneId.of("Asia/Tehran")
         val ordered = messages.map { message ->
@@ -45,12 +45,12 @@ internal class MehrImporter @Inject constructor(private val database: FinanceDat
 }
 
 /** Must run in the same Room transaction as the duplicate check and audit write. */
-private suspend fun LedgerDao.importMehr(sms: InboxSms, bindings: Map<String, String>): ImportResult {
-    if (sms.sender.isBlank() || sms.sender !in bindings.values) return ImportResult.Ignored
+private suspend fun LedgerDao.importMehr(sms: InboxSms, bindings: Map<String, MehrBinding>): ImportResult {
+    if (sms.sender.isBlank() || bindings.values.none { it.sender == sms.sender }) return ImportResult.Ignored
     if (hasSource(sms.sourceId)) return ImportResult.Duplicate
-    val sources = bindings.filterValues { it == sms.sender }.keys.map { id ->
+    val sources = bindings.filterValues { it.sender == sms.sender }.map { (id, binding) ->
         val account = account(id)?.toDomain() ?: return ImportResult.Review(MehrReview.Check.ACCOUNT_UNKNOWN)
-        MehrSource(sms.sender, AccountLedger(account, entries(id).map { it.toEntry() }))
+        MehrSource(sms.sender, AccountLedger(account, entries(id).map { it.toEntry() }), binding.suffix)
     }
     val projection = when (val review = reviewMehrSms(sms.sender, sms.body, sources)) {
         MehrReview.Ignored -> return ImportResult.Ignored

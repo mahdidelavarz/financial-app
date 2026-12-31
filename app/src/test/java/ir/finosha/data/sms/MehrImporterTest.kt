@@ -17,7 +17,7 @@ import org.robolectric.RuntimeEnvironment
 class MehrImporterTest {
     private lateinit var db: FinanceDatabase
     private val dao get() = db.ledgerDao()
-    private val bindings = mapOf("a" to "BANK")
+    private val bindings = mapOf("a" to ir.finosha.domain.sms.MehrBinding("BANK"))
     private fun sms(id: Long, time: String = "12:01", balance: Int = 800) =
         InboxSms(id, 1742546000000L, "BANK", "000000000000005678\n200-\n1404/1/1-$time\nمانده:$balance")
 

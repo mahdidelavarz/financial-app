@@ -15,7 +15,7 @@ internal data class MehrCandidate(
 )
 
 private val accountNumber = Regex("[0-9]{16,18}")
-private val signedAmount = Regex("""([0-9,٬،]+)([+-])""")
+private val signedAmount = Regex("""([0-9,٬،]+) *([+-])""")
 private val datePattern = Regex("""(1[34][0-9]{2})/([0-9]{1,2})/([0-9]{1,2})""")
 private val timePattern = Regex("""([0-9]{1,2}):([0-9]{2})""")
 
@@ -27,7 +27,8 @@ private fun String.field(label: String): String? {
 // Dispatch only after matching the bank sender. Unit inferred for these two templates only.
 internal fun parseMehrIran(body: String): MehrCandidate? {
     if (body.length > 512) return null
-    val lines = normalizeSms(body).lines()
+    val lines = normalizeSms(body.filterNot { it in "\u200e\u200f\u061c" })
+        .lines().filterNot { it.isBlank() }
     val group = lines.size == 5 && lines.first() == "پرداخت گروهی"
     if (!group && lines.size != 4) return null
 
@@ -37,7 +38,11 @@ internal fun parseMehrIran(body: String): MehrCandidate? {
         val amount = lines[2].field("مبلغ") ?: return null
         SmsMovement(Direction.CREDIT, parseAmount(amount, CurrencyUnit.RIAL) ?: return null)
     } else {
-        val (amount, sign) = signedAmount.matchEntire(lines[1])?.destructured ?: return null
+        val raw = lines[1].replace('−', '-')
+        val signed = if (raw.firstOrNull() == '-' || raw.firstOrNull() == '+') {
+            raw.drop(1).trimStart() + raw.first()
+        } else raw
+        val (amount, sign) = signedAmount.matchEntire(signed)?.destructured ?: return null
         val direction = if (sign == "+") Direction.CREDIT else Direction.DEBIT
         SmsMovement(direction, parseAmount(amount, CurrencyUnit.RIAL) ?: return null)
     }
