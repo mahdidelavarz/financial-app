@@ -65,6 +65,7 @@ fun HomeScreen(
     onOpenThemes: () -> Unit,
     onEntry: (Entry?, CurrencyUnit) -> Unit = { _, _ -> },
     onOpening: (CurrencyUnit) -> Unit = {},
+    onSmsSource: () -> Unit = {},
 ) {
     var unit by rememberSaveable { mutableStateOf(CurrencyUnit.TOMAN) }
     var deleted by rememberSaveable { mutableStateOf(false) }
@@ -83,6 +84,9 @@ fun HomeScreen(
             Column(Modifier.weight(1f)) {
                 Text(accountName, color = colors.text, style = MaterialTheme.typography.titleLarge)
                 Text(bankName, color = colors.textMuted, style = MaterialTheme.typography.bodyMedium)
+            }
+            TextButton(onSmsSource, Modifier.testTag("sms-source")) {
+                Text("پیامک بانکی")
             }
             IconButton(onOpenThemes) {
                 Icon(painterResource(R.drawable.ic_palette), "رنگ برنامه", tint = colors.text)

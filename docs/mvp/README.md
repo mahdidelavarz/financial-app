@@ -1,6 +1,6 @@
 # Dashboard MVP
 
-**Resume here → [M2.5 · Android intake and source picker](02-sms.md) · [M1 phone check pending](01-account.md#m17-review)**
+**Resume here → [M2.5.2 · Historical SMS scan](02-sms.md) · [M1 phone check pending](01-account.md#m17-review)**
 
 These are proposed build steps within phase A. Each ends with a demonstration on a phone. Only expand the next step when work on it begins. Keep its decisions, examples and open question together. After a demo, record the result and move the link above.
 

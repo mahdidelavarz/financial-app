@@ -36,7 +36,7 @@ Acceptance tests include two accounts sharing a sender, identical contact names 
 
 ## M2.3 · Review gates
 
-[Review](../../app/src/main/java/ir/finosha/domain/sms/MehrReview.kt) receives confirmed Mehr account bindings. The [Android adapter](../../app/src/main/java/ir/finosha/data/sms/MehrSmsReviewer.kt) resolves the bank minute in Asia/Tehran. Source selection, persistence and review UI are pending. No database writes occur here.
+[Review](../../app/src/main/java/ir/finosha/domain/sms/MehrReview.kt) receives confirmed Mehr account bindings. The [Android adapter](../../app/src/main/java/ir/finosha/data/sms/MehrSmsReviewer.kt) resolves the bank minute in Asia/Tehran. Source selection and persistence are in M2.5.1. Review UI is pending. No database writes occur here.
 
 Ignore unknown senders and unsupported bodies. A shared sender needs exactly one matching suffix. Missing or short account hints require review even if a different account matches. Never fall back to card digits. A minute entirely before opening is rejected. An opening within that minute or another active entry in it requires review.
 
@@ -53,5 +53,15 @@ The reserved entry ID format is `sms:v1:<row ID>:<received millis>`. It survives
 Process each batch by bank minute, then receipt time and row ID. Return a result per source. Only a matching projection proceeds to ledger validation. Credits and debits currently map to income and expense pending transfer support. A different source in the same minute needs review. Discrepancies and unresolved cases remain unposted and retryable. M2.5 must surface these results and supply bindings. No background scan runs yet.
 
 [Room test scenarios](../../app/src/test/java/ir/finosha/data/sms/MehrImporterTest.kt)
+
+## M2.5 · Android intake
+
+1. **M2.5.1 · Source picker** (implemented, device verification pending). Open پیامک بانکی from the account header. Explain local processing before requesting READ_SMS. Browse pages of 250 inbox rows, grouped by sender after filtering for valid Mehr transaction templates. Only display summaries. Confirm to save one sender address per account in local DataStore. A missing or short account suffix cannot authorize posting. No import or listener is active.
+2. **M2.5.2 · Historical scan.** Read current bindings, enforce permission and opening time, and report scan outcomes. Resolve missing account hints before posting.
+3. **M2.5.3 · Live intake.** Use the same persisted inbox identities as scans.
+4. **M2.5.4 · Review screen.** Surface discrepancies and ambiguous records.
+5. **M2.5.5 · Device checks.** Test denial, revoked access, settings return, cancellation, older pages, replacement, disconnect, rotation and offline restart. Check distribution policy and installer restrictions before release.
+
+Disconnecting clears the binding. It does not revoke the OS permission. Access can be disabled in Android settings. The picker does not store messages or mark them read.
 
 [Dashboard plan](README.md)

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.finosha.ui.home.HomeScreen
+import ir.finosha.ui.sms.SmsSourceSheet
 import ir.finosha.ui.entry.EntryDraft
 import ir.finosha.ui.entry.EntrySheet
 import ir.finosha.ui.entry.EntryViewModel
@@ -60,7 +61,12 @@ class MainActivity : ComponentActivity() {
                         )
                         is SetupState.Ready -> {
                             val account = screen.snapshot.account
+                            var choosingSource by rememberSaveable(account.id) { mutableStateOf(false) }
+                            if (choosingSource) {
+                                SmsSourceSheet(account) { choosingSource = false }
+                            }
                             HomeScreen(account.name, account.bank, screen.snapshot.ledger, openThemes,
+                                onSmsSource = { choosingSource = true },
                                 onEntry = { entry, unit -> editor.open(EntryDraft.start(account, unit, entry)) },
                                 onOpening = { unit -> editor.open(EntryDraft.start(account, unit, opening = true)) },
                             )
