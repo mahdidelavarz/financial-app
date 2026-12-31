@@ -40,7 +40,7 @@ class RoomLedgerRepository @Inject constructor(
     ): WriteResult = dao.commit(accountId, change, confirmedBalance?.value)
 }
 
-private fun AccountRow.toDomain() = Account(
+internal fun AccountRow.toDomain() = Account(
     id, name, bank, opening(), cardLastFour, accountSuffix, color, description,
 )
 

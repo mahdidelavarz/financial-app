@@ -7,7 +7,7 @@ Goal: a supported transaction is imported once across repeat scans. An uncertain
 | M2.1 · Field parsing (implemented) | Normalize Persian and Arabic digits and letters, retain leading zeros and line boundaries, read explicitly labeled debit or credit fields in rials or toman. |
 | M2.2 · Mehr Iran body parsing (implemented) | Match complete anonymized messages from one bank. Reject failed, promotional and OTP messages. Return a candidate with direction, amount, account hint, time and optional reported balance. |
 | M2.3 · Review logic (implemented) | Match the manual account, flag ambiguous identities or times and reject pre-opening transactions. Show balance discrepancies without changing the opening balance. |
-| M2.4 · Import | Persist source identity with entry and audit event atomically. Test repeated and concurrent scans, deletion followed by rescan and two genuine equal purchases. |
+| M2.4 · Import service (implemented) | Persist source identity with entry and audit event atomically. Test repeated and concurrent scans, deletion followed by rescan and two genuine equal purchases. |
 | M2.5 · Android intake | Verify distribution policies before requesting permissions. Test refusal and offline manual use. Demonstrate repeat scans on a device. |
 
 ## M2.1 boundaries
@@ -43,5 +43,15 @@ Ignore unknown senders and unsupported bodies. A shared sender needs exactly one
 Compare reported balance with opening plus active changes strictly before the SMS minute plus the candidate. Return both values on discrepancy. This is provisional until M2.4 checks duplicates, processes a batch chronologically and revalidates against the current ledger in a transaction.
 
 Verify sender context before dispatch in Android intake. Match account suffixes only against account identifiers, never card digits. Require explicit review for collisions or missing hints. Validate Jalali dates including leap years in the bank time zone and handle minute precision at the opening boundary. Never post directly from a body match. Flag balance discrepancies without applying corrections.
+
+## M2.4 · Import service
+
+[MehrImporter](../../app/src/main/java/ir/finosha/data/sms/MehrImporter.kt) accepts persisted inbox rows and a provider of current user-confirmed Mehr bindings. Both live and historical intake must use the same inbox row ID and stored receipt timestamp in milliseconds. Never substitute a broadcast timestamp or the scan clock. If the row is not available yet, defer intake.
+
+The reserved entry ID format is `sms:v1:<row ID>:<received millis>`. It survives edits and soft deletion. Each message has its own Room transaction covering the cross-account source lookup, current account and ledger review, entry and audit event. No schema change or raw body storage is needed. The identity is local to a stable inbox. A restored inbox with reassigned IDs or a second SMS delivery is a separate source. Revisit this before server restore.
+
+Process each batch by bank minute, then receipt time and row ID. Return a result per source. Only a matching projection proceeds to ledger validation. Credits and debits currently map to income and expense pending transfer support. A different source in the same minute needs review. Discrepancies and unresolved cases remain unposted and retryable. M2.5 must surface these results and supply bindings. No background scan runs yet.
+
+[Room test scenarios](../../app/src/test/java/ir/finosha/data/sms/MehrImporterTest.kt)
 
 [Dashboard plan](README.md)

@@ -18,6 +18,10 @@ abstract class LedgerDao {
     @Query("SELECT * FROM entries WHERE accountId = :id ORDER BY rowid")
     abstract suspend fun entries(id: String): List<EntryRow>
 
+    // Across accounts, including soft-deleted entries and accounts disconnected since import.
+    @Query("SELECT EXISTS(SELECT 1 FROM entries WHERE id = :sourceId)")
+    abstract suspend fun hasSource(sourceId: String): Boolean
+
     @Query("SELECT * FROM audit_log WHERE accountId = :id ORDER BY sequence")
     abstract suspend fun history(id: String): List<AuditLog>
 
