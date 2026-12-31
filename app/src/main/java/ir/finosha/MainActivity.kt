@@ -5,6 +5,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.finosha.ui.home.HomeScreen
 import ir.finosha.ui.sms.SmsSourceSheet
+import ir.finosha.data.sms.MehrImporter
 import ir.finosha.ui.entry.EntryDraft
 import ir.finosha.ui.entry.EntrySheet
 import ir.finosha.ui.entry.EntryViewModel
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val editor by viewModels<EntryViewModel>()
     private val setup by viewModels<AccountSetupViewModel>()
+    @Inject internal lateinit var importer: MehrImporter
     @Inject lateinit var themeStore: ThemeStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,7 +65,7 @@ class MainActivity : ComponentActivity() {
                             val account = screen.snapshot.account
                             var choosingSource by rememberSaveable(account.id) { mutableStateOf(false) }
                             if (choosingSource) {
-                                SmsSourceSheet(account) { choosingSource = false }
+                                SmsSourceSheet(account, importer) { choosingSource = false }
                             }
                             HomeScreen(account.name, account.bank, screen.snapshot.ledger, openThemes,
                                 onSmsSource = { choosingSource = true },

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import ir.finosha.domain.Account
 import ir.finosha.domain.sms.SourceSample
+import ir.finosha.domain.sms.parseMehrIran
 import ir.finosha.time.parseJalali
 import java.io.IOException
 import java.time.ZoneId
@@ -38,6 +39,44 @@ internal class SmsSources(private val context: Context) {
 
     suspend fun disconnect(id: String) {
         context.sources.edit { it.remove(senderKey(id)) }
+    }
+
+    // Only the confirmed address is queried. Drop unrelated bodies, including OTPs,
+    // before ordering the bank candidates. Room rechecks the live opening for each write.
+    suspend fun scan(
+        account: Account,
+        address: String,
+        importer: MehrImporter,
+    ): ScanReport = withContext(Dispatchers.IO) {
+        require(account.accountSuffix.orEmpty().length >= 4 && address.isNotBlank())
+        check(sender(account.id) == address)
+        if (!allowed()) throw SecurityException()
+        val cursor = context.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI, arrayOf("_id", "date", "address", "body"),
+            "address = ? AND date >= ?", arrayOf(address, account.opening.at.toEpochMilli().toString()),
+            "date ASC, _id ASC",
+        ) ?: throw IOException()
+        val candidates = mutableListOf<InboxSms>()
+        var skipped = 0
+        cursor.use {
+            while (it.moveToNext()) {
+                currentCoroutineContext().ensureActive()
+                if (!allowed()) throw SecurityException()
+                val body = it.getString(3)
+                if (it.getString(2) != address || body == null || parseMehrIran(body) == null ||
+                    it.getLong(0) <= 0 || it.getLong(1) <= 0) {
+                    skipped++
+                    continue
+                }
+                candidates.add(InboxSms(it.getLong(0), it.getLong(1), address, body))
+            }
+        }
+        val results = importer.importBatch(candidates) {
+            if (!allowed()) throw SecurityException()
+            check(sender(account.id) == address)
+            mapOf(account.id to address)
+        }
+        results.fold(ScanReport(ignored = skipped)) { report, (_, result) -> report.record(result) }
     }
 
     class Page(val samples: List<SourceSample>, val next: Long?)

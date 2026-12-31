@@ -13,10 +13,17 @@ android {
 
     defaultConfig {
         applicationId = "ir.finosha"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.5"
+        versionCode = 3
+        versionName = "0.2.52"
+    }
+    if (providers.gradleProperty("isolatedScan").orNull == "true") {
+        buildTypes.getByName("debug") {
+            applicationIdSuffix = ".scan"
+            manifestPlaceholders["appLabel"] = "Finosha Scan"
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
