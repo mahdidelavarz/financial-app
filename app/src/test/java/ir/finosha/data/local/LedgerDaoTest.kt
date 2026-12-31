@@ -214,4 +214,33 @@ class LedgerDaoTest {
         assertTrue(dao.allEntries().isEmpty())
         assertEquals(1, dao.history("a").size)
     }
+
+    @Test fun upgradeFromV1PreservesExistingAccountAndMovement() = runBlocking {
+        val name = "migration-test.db"
+        try {
+            val schema = JSONObject(java.io.File("schemas/ir.finosha.data.local.FinanceDatabase/1.json")
+                .readText()).getJSONObject("database").getJSONArray("entities")
+            context.openOrCreateDatabase(name, 0, null).use { old ->
+                for (i in 0 until schema.length()) {
+                    val entity = schema.getJSONObject(i)
+                    fun create(sql: String) = old.execSQL(sql.replace("\${TABLE_NAME}", entity.getString("tableName")))
+                    create(entity.getString("createSql"))
+                    val indices = entity.optJSONArray("indices") ?: continue
+                    for (j in 0 until indices.length()) create(indices.getJSONObject(j).getString("createSql"))
+                }
+                old.execSQL("INSERT INTO accounts(id,name,bank,openingRials,openedAt) VALUES ('a','Home','Mehr',1000,'$at')")
+                old.execSQL("INSERT INTO entries(accountId,id,type,changeRials,occurredAt) VALUES ('a','e','EXPENSE',-200,'$at')")
+                old.version = 1
+            }
+            val upgraded = Room.databaseBuilder(context, FinanceDatabase::class.java, name).build()
+            try {
+                assertEquals(Rial(800), upgraded.ledgerDao().ledger("a").balance)
+                assertTrue(upgraded.ledgerDao().transferLinks().isEmpty())
+            } finally {
+                upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
 }

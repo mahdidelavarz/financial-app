@@ -73,7 +73,19 @@ class InstantConverters {
     @TypeConverter fun decode(value: String?): Instant? = value?.let(Instant::parse)
 }
 
-@Database(entities = [AccountRow::class, EntryRow::class, AuditLog::class], version = 1)
+@Entity(
+    tableName = "transfer_sms",
+    indices = [Index(value = ["accountId", "entryId"], unique = true)],
+    foreignKeys = [ForeignKey(entity = EntryRow::class, parentColumns = ["accountId", "id"],
+        childColumns = ["accountId", "entryId"])],
+)
+data class TransferSms(@PrimaryKey val sourceId: String, val accountId: String, val entryId: String)
+
+@Database(
+    entities = [AccountRow::class, EntryRow::class, AuditLog::class, TransferSms::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 @TypeConverters(InstantConverters::class)
 abstract class FinanceDatabase : RoomDatabase() {
     abstract fun ledgerDao(): LedgerDao

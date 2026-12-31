@@ -95,7 +95,15 @@ abstract class LedgerDao {
     abstract suspend fun entries(id: String): List<EntryRow>
 
     // Across accounts, including soft-deleted entries and accounts disconnected since import.
-    @Query("SELECT EXISTS(SELECT 1 FROM entries WHERE id = :sourceId)")
+    @Insert abstract suspend fun linkSms(link: TransferSms)
+
+    @Query("SELECT * FROM transfer_sms")
+    abstract suspend fun transferLinks(): List<TransferSms>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM transfer_sms WHERE accountId = :account AND entryId = :entry)")
+    abstract suspend fun isLinked(account: String, entry: String): Boolean
+
+    @Query("SELECT EXISTS(SELECT 1 FROM entries WHERE id = :sourceId) OR EXISTS(SELECT 1 FROM transfer_sms WHERE sourceId = :sourceId)")
     abstract suspend fun hasSource(sourceId: String): Boolean
 
     @Query("SELECT * FROM audit_log WHERE accountId = :id ORDER BY sequence")

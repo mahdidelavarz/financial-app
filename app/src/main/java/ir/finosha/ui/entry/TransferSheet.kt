@@ -47,6 +47,10 @@ fun TransferSheet(d: TransferDraft, portfolio: Portfolio, model: TransferViewMod
                 Text("${d.date}   ${d.time}")
                 portfolio.ledgers.forEach { ledger ->
                     ledger.entries.filter { it.transferKey == entry.transferKey }.forEach {
+                        if (it.id == entry.transferKey) {
+                            Text(if (it.id in ledger.transferSms) "پیامک تطبیق یافت" else "بدون پیامک تطبیق‌یافته",
+                                style = MaterialTheme.typography.labelMedium)
+                        }
                         Text("${ledger.account.name} · ${it.title}  ${it.change.display(d.unit, true)} $unit")
                     }
                 }

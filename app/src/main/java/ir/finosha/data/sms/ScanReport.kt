@@ -9,10 +9,12 @@ internal data class ScanReport(
     val review: Int = 0,
     val ignored: Int = 0,
     val beforeOpening: Int = 0,
+    val linked: Int = 0,
 ) {
-    val total get() = saved + duplicates + discrepancies + review + ignored + beforeOpening
+    val total get() = linked + saved + duplicates + discrepancies + review + ignored + beforeOpening
 
     fun record(result: ImportResult): ScanReport = when (result) {
+        ImportResult.Linked -> copy(linked = linked + 1)
         ImportResult.Duplicate -> copy(duplicates = duplicates + 1)
         ImportResult.BeforeOpening -> copy(beforeOpening = beforeOpening + 1)
         ImportResult.Ignored -> copy(ignored = ignored + 1)

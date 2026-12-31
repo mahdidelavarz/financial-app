@@ -69,4 +69,47 @@ class MehrImporterTest {
         assertEquals(ImportResult.Ignored, MehrImporter(db).importBatch(listOf(sms(1))) { emptyMap() }.single().second)
         assertEquals(1, dao.history("a").size)
     }
+
+    private suspend fun move(fee: Long = 0): TransferChange.Create {
+        dao.create(AccountRow("b", "مقصد", "مهر ایران", 0,
+            Instant.parse("2025-03-21T08:30:00Z"), accountSuffix = "1234"))
+        val transfer = TransferChange.Create("a", "b", Rial(200), Rial(fee), Instant.parse("2025-03-21T08:31:20Z"))
+        assertEquals(WriteResult.Saved, dao.transfer(transfer))
+        return transfer
+    }
+
+    @Test fun combinedFeeDelayedDeliveryAndReplayAfterDeletion() = runBlocking {
+        val transfer = move(10)
+        val sample = sms(50, balance = 790)
+        val delayed = InboxSms(50, sample.receivedMillis + 86400000, "BANK", sample.body.replace("200-", "210-"))
+        val results = List(3) { async(Dispatchers.Default) { scan(delayed).single() } }.awaitAll()
+        assertEquals(1, results.count { it == ImportResult.Linked })
+        assertEquals(2, results.count { it == ImportResult.Duplicate })
+        assertEquals(Rial(790), dao.ledger("a").balance)
+        dao.transfer(TransferChange.SetDeleted(transfer.key, true))
+        assertEquals(ImportResult.Duplicate, scan(delayed).single())
+        assertEquals(Rial(1000), dao.ledger("a").balance)
+        dao.transfer(TransferChange.SetDeleted(transfer.key, false))
+        assertEquals(1, dao.transferLinks().size)
+        assertEquals(Rial(10), dao.ledger("a").expenses)
+    }
+
+    @Test fun ambiguousOrInconsistentMovementCannotChangeLedger() = runBlocking {
+        val transfer = move()
+        val conflict = ImportResult.Review(MehrReview.Check.TRANSFER_CONFLICT)
+        assertEquals(conflict, scan(sms(10, balance = 790)).single())
+        dao.transfer(transfer.copy(requestId = java.util.UUID.randomUUID()))
+        assertEquals(conflict, scan(sms(11, balance = 600)).single())
+        assertTrue(dao.transferLinks().isEmpty())
+        assertEquals(Rial(600), dao.ledger("a").balance)
+    }
+
+    @Test fun separateFeeHasItsOwnLink() = runBlocking {
+        move(10)
+        val raw = sms(53, "12:02", 790)
+        val fee = InboxSms(53, raw.receivedMillis, raw.sender, raw.body.replace("200-", "10-"))
+        assertEquals(listOf(ImportResult.Linked, ImportResult.Linked), scan(sms(52), fee))
+        assertEquals(2, dao.transferLinks().size)
+        assertEquals(Rial(10), dao.ledger("a").expenses)
+    }
 }

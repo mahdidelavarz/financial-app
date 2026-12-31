@@ -166,6 +166,7 @@ internal class SmsSources(private val context: Context) {
             if (!allowed()) throw SecurityException()
             check(binding(account) == source)
             val seen = snapshot.entries.mapTo(hashSetOf()) { it.id } // Includes soft deletes.
+            seen.addAll(snapshot.transferSms.values)
             val link = MehrSource(source.sender, snapshot, source.suffix)
             val zone = ZoneId.of("Asia/Tehran")
             val rows = mutableListOf<Unposted>()

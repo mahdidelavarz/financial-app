@@ -28,6 +28,7 @@ internal fun unposted(
         return Unposted(received, problem = problem)
     }
     return when (val result = reviewMehr(source.sender, body, listOf(source), resolve)) {
+        is MehrReview.Linked -> Unposted(received, sample, check = MehrReview.Check.TRANSFER_CONFLICT)
         is MehrReview.Check -> Unposted(received, sample, check = result)
         is MehrReview.Projection -> Unposted(received, sample, expected = result.expected)
         else -> null

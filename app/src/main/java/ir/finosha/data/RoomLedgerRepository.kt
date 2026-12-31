@@ -24,24 +24,27 @@ class RoomLedgerRepository @Inject constructor(
     private val dao = database.ledgerDao()
 
     override fun observePortfolio(): Flow<Portfolio> =
-        database.invalidationTracker.createFlow("accounts", "entries").map {
+        database.invalidationTracker.createFlow("accounts", "entries", "transfer_sms").map {
             database.withTransaction {
-                dao.accountRows() to dao.allEntries()
+                Triple(dao.accountRows(), dao.allEntries(), dao.transferLinks())
             }
-        }.map { (accounts, entries) ->
+        }.map { (accounts, entries, links) ->
+            val byAccount = links.groupBy { it.accountId }
             val grouped = entries.groupBy({ it.accountId }, { it.toEntry() })
-            accounts.map { AccountLedger(it.toDomain(), grouped[it.id].orEmpty()) }
+            accounts.map { AccountLedger(it.toDomain(), grouped[it.id].orEmpty(),
+                byAccount[it.id].orEmpty().associate { link -> link.entryId to link.sourceId }) }
         }.distinctUntilChanged().map(::Portfolio).flowOn(Dispatchers.Default)
 
     override fun observeAccounts(): Flow<List<Account>> =
         dao.accounts().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()
 
     override fun observeLedger(accountId: String): Flow<AccountLedger?> =
-        database.invalidationTracker.createFlow("accounts", "entries").map {
+        database.invalidationTracker.createFlow("accounts", "entries", "transfer_sms").map {
             // Read the opening and entries together so a correction cannot produce a mixed snapshot.
             database.withTransaction {
                 val account = dao.account(accountId) ?: return@withTransaction null
-                AccountLedger(account.toDomain(), dao.entries(accountId).map { it.toEntry() })
+                AccountLedger(account.toDomain(), dao.entries(accountId).map { it.toEntry() },
+                    dao.transferLinks().filter { it.accountId == accountId }.associate { it.entryId to it.sourceId })
             }
         }.distinctUntilChanged()
 

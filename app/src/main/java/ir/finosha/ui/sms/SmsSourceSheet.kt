@@ -180,6 +180,7 @@ internal fun SmsSourceSheet(snapshot: AccountLedger, importer: MehrImporter, clo
                         Card(Modifier.fillMaxWidth().testTag("scan-report")) {
                             Column(Modifier.padding(16.dp)) {
                                 Text("نتیجهٔ بررسی • ${result.total} پیامک", style = MaterialTheme.typography.titleMedium)
+                                if (result.linked > 0) Text("تطبیق با انتقال قبلی: ${result.linked}")
                                 Text("ثبت‌شده: ${result.saved}   •   تکراری: ${result.duplicates}")
                                 Text("مغایرت مانده: ${result.discrepancies}   •   نیازمند بررسی: ${result.review}")
                                 Text("پیش از افتتاح: ${result.beforeOpening}   •   سایر پیامک‌ها: ${result.ignored}")

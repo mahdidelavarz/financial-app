@@ -10,9 +10,10 @@ internal data class MehrSource(val sender: String, val snapshot: AccountLedger, 
 internal sealed interface MehrReview {
     data object Ignored : MehrReview
     data object BeforeOpening : MehrReview
+    data class Linked(val accountId: String, val entryId: String) : MehrReview
     enum class Check : MehrReview {
         ACCOUNT_UNKNOWN, ACCOUNT_MISMATCH, MULTIPLE_ACCOUNTS, INVALID_DATE,
-        OPENING_MINUTE, SAME_MINUTE, AMOUNT_OUT_OF_RANGE
+        OPENING_MINUTE, SAME_MINUTE, AMOUNT_OUT_OF_RANGE, TRANSFER_CONFLICT
     }
 
     /** Provisional only. Import must still check duplicates and replay ledger validation. */
@@ -50,6 +51,8 @@ internal fun reviewMehr(
     val opening = snapshot.account.opening
     if (end <= opening.at) return MehrReview.BeforeOpening
     if (start < opening.at) return MehrReview.Check.OPENING_MINUTE
+
+    snapshot.matchTransfer(sms, start)?.let { return it }
 
     // Later entries cannot explain a historical SMS. Within a minute the order is unknown.
     val earlier = snapshot.entries.filter {

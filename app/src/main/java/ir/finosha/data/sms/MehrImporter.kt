@@ -17,6 +17,7 @@ internal class InboxSms(val rowId: Long, val receivedMillis: Long, val sender: S
 }
 
 internal sealed interface ImportResult {
+    data object Linked : ImportResult
     data object Duplicate : ImportResult
     data object Ignored : ImportResult
     data object BeforeOpening : ImportResult
@@ -56,6 +57,13 @@ private suspend fun LedgerDao.importMehr(sms: InboxSms, bindings: Map<String, Me
         MehrReview.Ignored -> return ImportResult.Ignored
         MehrReview.BeforeOpening -> return ImportResult.BeforeOpening
         is MehrReview.Check -> return ImportResult.Review(review)
+        is MehrReview.Linked -> {
+            if (isLinked(review.accountId, review.entryId)) {
+                return ImportResult.Review(MehrReview.Check.TRANSFER_CONFLICT)
+            }
+            linkSms(ir.finosha.data.local.TransferSms(sms.sourceId, review.accountId, review.entryId))
+            return ImportResult.Linked
+        }
         is MehrReview.Projection -> review
     }
     if (projection.discrepancy) return ImportResult.Discrepancy(projection)

@@ -13,7 +13,11 @@ data class Account(
     val description: String? = null,
 )
 
-data class AccountLedger(val account: Account, val entries: List<Entry>) {
+data class AccountLedger(
+    val account: Account,
+    val entries: List<Entry>,
+    val transferSms: Map<String, String> = emptyMap(),
+) {
     val ledger: Ledger get() = Ledger(account.opening, entries)
 }
 

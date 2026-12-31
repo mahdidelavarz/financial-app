@@ -24,6 +24,7 @@ internal fun MehrProblem.explain() = when (this) {
 }
 
 private fun MehrReview.Check.explain() = when (this) {
+    MehrReview.Check.TRANSFER_CONFLICT -> "انتقال مشابهی وجود دارد. زمان، کارمزد و مانده را بررسی و دوباره اسکن کنید."
     MehrReview.Check.ACCOUNT_UNKNOWN -> "مشخصات حساب کافی نیست. پیامک نمونه را دوباره انتخاب کنید."
     MehrReview.Check.ACCOUNT_MISMATCH -> "ارقام حساب متفاوت است. اتصال فرستنده را بررسی کنید."
     MehrReview.Check.MULTIPLE_ACCOUNTS -> "چند حساب با این پیامک مطابقت دارند."
