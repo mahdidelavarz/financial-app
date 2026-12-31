@@ -13,6 +13,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ir.finosha.data.sms.SmsSources
 import ir.finosha.domain.sms.SourceSample
+import ir.finosha.domain.sms.parseMehrIran
 import ir.finosha.time.parseJalali
 import ir.finosha.time.toJalali
 import java.time.Instant
@@ -99,7 +100,7 @@ internal fun InboxPicker(
                                         val sample = SourceSample.from(current, row.body)
                                         val sms = sample?.candidate
                                         if (sample == null || sms == null) {
-                                            error = "قالب این پیامک شناخته نشد. یک پیامک تراکنش دیگر انتخاب کنید."
+                                            parseMehrIran(row.body) { error = it.explain() }
                                         } else if (parseJalali(sms.jalaliDate, sms.localTime, ZoneId.of("Asia/Tehran")) == null) {
                                             error = "تاریخ پیامک معتبر نیست."
                                         } else select(sample)

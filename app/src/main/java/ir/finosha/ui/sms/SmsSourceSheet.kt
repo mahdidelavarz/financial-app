@@ -19,7 +19,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import ir.finosha.data.sms.SmsSources
 import ir.finosha.data.sms.ScanReport
 import ir.finosha.data.sms.MehrImporter
-import ir.finosha.domain.Account
+import ir.finosha.domain.AccountLedger
 import ir.finosha.domain.CurrencyUnit
 import ir.finosha.domain.format
 import ir.finosha.domain.sms.Direction
@@ -29,8 +29,10 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () -> Unit) {
+internal fun SmsSourceSheet(snapshot: AccountLedger, importer: MehrImporter, close: () -> Unit) {
+    val account = snapshot.account
     val context = LocalContext.current
+    var reviewing by remember { mutableStateOf(false) }
     val store = remember { SmsSources(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var live by remember { mutableStateOf(false) }
@@ -47,6 +49,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
 
     fun unavailable() {
         confirmScan = false
+        reviewing = false
         denied = true
         picking = false
         selected = null
@@ -87,6 +90,13 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (!it) unavailable() else if (requestingScan) confirmScan = true else picking = true
         requestingScan = false
+    }
+
+    if (reviewing) binding?.let { source ->
+        ReviewDialog(snapshot, source, store, { reviewing = false }, {
+            reviewing = false
+            confirmScan = true
+        }, { unavailable() })
     }
 
     if (confirmScan) {
@@ -176,6 +186,11 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                         }
                     }
                     if (sender != null) {
+                        OutlinedButton(onClick = {
+                            if (store.allowed()) reviewing = true else unavailable()
+                        }, enabled = !busy, modifier = Modifier.testTag("sms-review")) {
+                            Text("پیامک‌های ثبت‌نشده")
+                        }
                         if (binding?.suffix == null && account.accountSuffix.orEmpty().length < 4) {
                             Text("برای تکمیل اتصال، یک پیامک تراکنش را دوباره انتخاب کنید.")
                         } else {

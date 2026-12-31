@@ -24,40 +24,61 @@ private fun String.field(label: String): String? {
     return substringAfter(':', "").trim().ifEmpty { null }
 }
 
-// Dispatch only after matching the bank sender. Unit inferred for these two templates only.
-internal fun parseMehrIran(body: String): MehrCandidate? {
-    if (body.length > 512) return null
-    val lines = normalizeSms(body.filterNot { it in "\u200e\u200f\u061c" })
-        .lines().filterNot { it.isBlank() }
-    val group = lines.size == 5 && lines.first() == "پرداخت گروهی"
-    if (!group && lines.size != 4) return null
+internal enum class MehrProblem { LAYOUT, ACCOUNT, AMOUNT, BALANCE, TIME }
 
-    val account = if (group) lines[1].field("حساب") ?: return null else lines[0]
-    if (!accountNumber.matches(account)) return null
+private val formatting = Regex("""[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\u061C\uFEFF]""")
+private val lineBreak = Regex("""[\u0085\u2028\u2029]""")
+private val separatorSpace = Regex(""" *([,:٬،/]) *""")
+
+private fun bankLines(body: String): List<String> {
+    val text = body.replace(lineBreak, "\n").replace(formatting, "")
+        .replace('：', ':').replace('−', '-').replace('–', '-').replace('－', '-')
+        .replace('＋', '+').replace('ۀ', 'ه')
+    return normalizeSms(text).lines().filterNot { it.isBlank() }
+        .map { it.replace(separatorSpace, "$1") }
+}
+
+internal fun parseMehrIran(body: String): MehrCandidate? = parseMehrIran(body) {}
+
+internal fun parseMehrIran(body: String, failed: (MehrProblem) -> Unit): MehrCandidate? {
+    fun reject(problem: MehrProblem): MehrCandidate? {
+        failed(problem)
+        return null
+    }
+    if (body.length > 512) return reject(MehrProblem.LAYOUT)
+    val lines = bankLines(body)
+    val group = lines.size == 5 && lines.first() == "پرداخت گروهی"
+    if (!group && lines.size != 4) return reject(MehrProblem.LAYOUT)
+
+    val account = if (group) lines[1].field("حساب") ?: return reject(MehrProblem.ACCOUNT) else lines[0]
+    if (!accountNumber.matches(account)) return reject(MehrProblem.ACCOUNT)
     val movement = if (group) {
-        val amount = lines[2].field("مبلغ") ?: return null
-        SmsMovement(Direction.CREDIT, parseAmount(amount, CurrencyUnit.RIAL) ?: return null)
+        val amount = lines[2].field("مبلغ") ?: return reject(MehrProblem.AMOUNT)
+        SmsMovement(Direction.CREDIT, parseAmount(amount, CurrencyUnit.RIAL) ?: return reject(MehrProblem.AMOUNT))
     } else {
-        val raw = lines[1].replace('−', '-')
+        val raw = lines[1]
         val signed = if (raw.firstOrNull() == '-' || raw.firstOrNull() == '+') {
             raw.drop(1).trimStart() + raw.first()
         } else raw
-        val (amount, sign) = signedAmount.matchEntire(signed)?.destructured ?: return null
+        val (amount, sign) = signedAmount.matchEntire(signed)?.destructured ?: return reject(MehrProblem.AMOUNT)
         val direction = if (sign == "+") Direction.CREDIT else Direction.DEBIT
-        SmsMovement(direction, parseAmount(amount, CurrencyUnit.RIAL) ?: return null)
+        SmsMovement(direction, parseAmount(amount, CurrencyUnit.RIAL) ?: return reject(MehrProblem.AMOUNT))
     }
-    if (movement.amount <= Rial.ZERO) return null
-    val balance = parseAmount(lines[3].field("مانده") ?: return null, CurrencyUnit.RIAL) ?: return null
+    if (movement.amount <= Rial.ZERO) return reject(MehrProblem.AMOUNT)
+    val balanceText = lines[3].field("مانده")
+        ?: lines[3].takeIf { it.endsWith(":مانده") }?.removeSuffix(":مانده")
+        ?: return reject(MehrProblem.BALANCE)
+    val balance = parseAmount(balanceText, CurrencyUnit.RIAL) ?: return reject(MehrProblem.BALANCE)
 
     // RTL rendering can make the order in a screenshot ambiguous.
-    val stamp = if (group) lines[4].field("زمان") ?: return null else lines[2]
+    val stamp = if (group) lines[4].field("زمان") ?: return reject(MehrProblem.TIME) else lines[2]
     val parts = stamp.split('-').map { it.trim() }
-    if (parts.size != 2) return null
-    val (date, time) = if (group && ':' in parts.first()) parts.reversed() else parts
-    val (year, month, day) = datePattern.matchEntire(date)?.destructured ?: return null
-    val (hour, minute) = timePattern.matchEntire(time)?.destructured ?: return null
-    if (month.toInt() !in 1..12 || day.toInt() !in 1..(if (month.toInt() <= 6) 31 else 30)) return null
-    if (hour.toInt() > 23 || minute.toInt() > 59) return null
+    if (parts.size != 2) return reject(MehrProblem.TIME)
+    val (date, time) = if (':' in parts.first()) parts.reversed() else parts
+    val (year, month, day) = datePattern.matchEntire(date)?.destructured ?: return reject(MehrProblem.TIME)
+    val (hour, minute) = timePattern.matchEntire(time)?.destructured ?: return reject(MehrProblem.TIME)
+    if (month.toInt() !in 1..12 || day.toInt() !in 1..(if (month.toInt() <= 6) 31 else 30)) return reject(MehrProblem.TIME)
+    if (hour.toInt() > 23 || minute.toInt() > 59) return reject(MehrProblem.TIME)
 
     // Full calendar validation (including leap Esfand) is mandatory before posting.
     return MehrCandidate(

@@ -15,6 +15,13 @@ import ir.finosha.domain.sms.MehrBinding
 import ir.finosha.domain.sms.parseMehrIran
 
 import java.io.IOException
+import ir.finosha.domain.AccountLedger
+import ir.finosha.domain.sms.MehrSource
+import ir.finosha.domain.sms.Unposted
+import ir.finosha.domain.sms.unposted
+import ir.finosha.time.parseJalali
+import java.time.Instant
+import java.time.ZoneId
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -137,6 +144,38 @@ internal class SmsSources(private val context: Context) {
         }
         results.fold(ScanReport(ignored = skipped)) { report, (_, result) -> report.record(result) }
     }
+
+    suspend fun pending(snapshot: AccountLedger, source: MehrBinding): List<Unposted> =
+        withContext(Dispatchers.IO) {
+            val account = snapshot.account
+            if (!allowed()) throw SecurityException()
+            check(binding(account) == source)
+            val seen = snapshot.entries.mapTo(hashSetOf()) { it.id } // Includes soft deletes.
+            val link = MehrSource(source.sender, snapshot, source.suffix)
+            val zone = ZoneId.of("Asia/Tehran")
+            val rows = mutableListOf<Unposted>()
+            val cursor = context.contentResolver.query(
+                Telephony.Sms.Inbox.CONTENT_URI, arrayOf("_id", "date", "address", "body"),
+                "address = ? AND date >= ?", arrayOf(source.sender, account.opening.at.toEpochMilli().toString()),
+                "date ASC, _id ASC",
+            ) ?: throw IOException()
+            cursor.use {
+                while (it.moveToNext()) {
+                    currentCoroutineContext().ensureActive()
+                    if (!allowed()) throw SecurityException()
+                    val id = it.getLong(0)
+                    val date = it.getLong(1)
+                    if (id <= 0 || date <= 0 || it.getString(2) != source.sender) continue
+                    val sms = InboxSms(id, date, source.sender, it.getString(3) ?: continue)
+                    if (sms.sourceId in seen) continue
+                    val row = unposted(link, Instant.ofEpochMilli(date), sms.body) { d, t ->
+                        parseJalali(d, t, zone)
+                    }
+                    if (row != null) rows.add(row)
+                }
+            }
+            rows
+        }
 
     // List addresses without reading message bodies. Only fetch the chosen conversation.
     suspend fun conversations(): List<String> = withContext(Dispatchers.IO) {

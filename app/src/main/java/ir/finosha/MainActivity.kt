@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                             val account = screen.snapshot.account
                             var choosingSource by rememberSaveable(account.id) { mutableStateOf(false) }
                             if (choosingSource) {
-                                SmsSourceSheet(account, importer) { choosingSource = false }
+                                SmsSourceSheet(screen.snapshot, importer) { choosingSource = false }
                             }
                             HomeScreen(account.name, account.bank, screen.snapshot.ledger, openThemes,
                                 onSmsSource = { choosingSource = true },

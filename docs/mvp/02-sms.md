@@ -36,7 +36,7 @@ Acceptance tests include two accounts sharing a sender, identical contact names 
 
 ## M2.3 · Review gates
 
-[Review](../../app/src/main/java/ir/finosha/domain/sms/MehrReview.kt) receives confirmed Mehr account bindings. The [Android adapter](../../app/src/main/java/ir/finosha/data/sms/MehrSmsReviewer.kt) resolves the bank minute in Asia/Tehran. Source selection and persistence are in M2.5.1. Review UI is pending. No database writes occur here.
+[Review](../../app/src/main/java/ir/finosha/domain/sms/MehrReview.kt) receives confirmed Mehr account bindings. The [Android adapter](../../app/src/main/java/ir/finosha/data/sms/MehrSmsReviewer.kt) resolves the bank minute in Asia/Tehran. Source selection and persistence are in M2.5.1. Review is available for linked inboxes. No database writes occur here.
 
 Ignore unknown senders and unsupported bodies. A shared sender needs exactly one matching suffix. Without a confirmed sample, missing or short account hints require review even if a different account matches. Never fall back to card digits. A minute entirely before opening is rejected. An opening within that minute or another active entry in it requires review.
 
@@ -59,7 +59,7 @@ Process each batch by bank minute, then receipt time and row ID. Return a result
 1. **M2.5.1 · Source picker** (revised after device feedback). Show searchable inbox addresses without parsing or fetching message bodies. Load only the chosen conversation in pages of 50. Select a message manually, then parse and validate the date. Display the sender and account hint for confirmation. Save the address and four digits together per account. Disconnect removes both. Manual digits remain optional and conflicts block confirmation. Older bindings without a hint can be refreshed by reselecting a message. The picker never posts entries.
 2. **M2.5.2 · Historical scan (implemented).** The user confirms a one-time import for the current account and its exact saved address. Use the confirmed suffix or four manually supplied digits for legacy bindings. Query inbox receipts from the opening instant, then validate bank minutes independently against the live ledger. Recheck permission and binding for each write. Unrelated or unsupported rows count as ignored. A stopped scan can be repeated because committed rows retain their source ID.
 3. **M2.5.3 · Live intake (implemented, pending device checks).** Opt in under پیامک بانکی after confirming a sender. Changing the source or disconnecting clears consent. Enabling starts a new receipt window. The historical scan remains separate.
-4. **M2.5.4 · Review screen.** Surface discrepancies and ambiguous records.
+4. **M2.5.4 · Review screen (implemented).** Open پیامک‌های ثبت‌نشده from پیامک بانکی after connecting a source.
 5. **M2.5.5 · Device checks.** Test denial, revoked access, settings return, cancellation, older pages, replacement, disconnect, rotation and offline restart. Check distribution policy and installer restrictions before release.
 
 Disconnecting clears the binding. It does not revoke the OS permission. Access can be disabled in Android settings. The picker does not store messages or mark them read.
@@ -68,14 +68,22 @@ Disconnecting clears the binding. It does not revoke the OS permission. Access c
 
 [SmsJobs](../../app/src/main/java/ir/finosha/data/sms/SmsJobs.kt) watches changes to the SMS provider. A persisted 15-minute job checks for missed changes and restores the one-shot watch after reboot. Android controls delivery time. READ_SMS is still required. RECEIVE_BOOT_COMPLETED allows scheduling a persisted job. There is no SMS broadcast receiver or network transfer.
 
-Only the confirmed address is queried. The window starts no earlier than both the account opening and the latest opt-in. Success advances a checkpoint to the start of the pass with two minutes of overlap. A failed pass does not advance it. Existing source IDs deduplicate manual and automatic scans. Permission revocation suspends access. Restoring permission can catch up from the previous checkpoint. Switch off to discard the previous window. Delayed inserts older than the overlap, ambiguous results and balance discrepancies may require a manual scan. The review queue is not implemented yet.
+Only the confirmed address is queried. The window starts no earlier than both the account opening and the latest opt-in. Success advances a checkpoint to the start of the pass with two minutes of overlap. A failed pass does not advance it. Existing source IDs deduplicate manual and automatic scans. Permission revocation suspends access. Restoring permission can catch up from the previous checkpoint. Switch off to discard the previous window. Delayed inserts older than the overlap, ambiguous results and balance discrepancies may require a manual scan. Review unresolved messages on demand.
 
 Device acceptance: verify opt-in excludes an earlier message, a new matching message posts once with the screen off, repeat scan reports a duplicate, and disconnect prevents writes. Repeat after a reboot, permission removal and regrant. Scheduler IDs assume M2's single account. Revisit before M3.
+
+### Review and diagnosis
+
+Selection and import use the same parser. Normalize direction marks, zero-width formatting, alternate line breaks, punctuation and whitespace around separators. Accept either sign position and alternate balance label order. Reject malformed grouping and missing signs. Selection reports which field failed without logging the body. Test against actual device text before claiming support for all variants.
+
+The [review screen](../../app/src/main/java/ir/finosha/ui/sms/ReviewDialog.kt) reads current messages for the linked address from the opening time. Exclude already imported IDs, including deleted entries. Show likely bank-template failures without body text. Filter authentication prompts and unrelated messages. Show the account hint, signed direction, amount and bank time when parsed. Compare the expected historical balance with the reported balance in rials. Resolve the earliest gap first because later discrepancies may depend on it.
+
+Opening or refreshing this screen never writes. The retry button opens the existing confirmation for a full historical scan. Only valid records can be posted. No force posting or automatic balance correction. Messages removed from the device are unavailable for review. This is not a persisted queue.
 
 ### Historical scan test
 
 Use the debug build with `-PisolatedScan=true` for a separate Finosha Scan installation. Set up the account in rials without typing account digits and with a known opening balance immediately before the first test transaction. Use Tehran local time. In پیامک بانکی select a Mehr transaction, verify its sender, then choose بررسی پیامک‌های قبلی and confirm. A report separates saves, duplicates, balance discrepancies, review, pre-opening and ignored messages. Confirm the balance against the SMS and repeat the scan. Previously imported rows should now count as duplicates. Try a revoked permission and a mismatched sample too.
 
-The report lasts only while the sheet is open. Keep it open during import. Interrupted scans can leave partial progress. Per-message resolution is M2.5.4. Automatic intake is configured separately.
+The report lasts only while the sheet is open. Keep it open during import. Interrupted scans can leave partial progress. The review list is rebuilt separately from the current inbox and ledger. Automatic intake is configured separately.
 
 [Dashboard plan](README.md)
