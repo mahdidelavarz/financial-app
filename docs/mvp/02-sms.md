@@ -60,7 +60,7 @@ Process each batch by bank minute, then receipt time and row ID. Return a result
 2. **M2.5.2 · Historical scan (implemented).** The user confirms a one-time import for the current account and its exact saved address. Use the confirmed suffix or four manually supplied digits for legacy bindings. Query inbox receipts from the opening instant, then validate bank minutes independently against the live ledger. Recheck permission and binding for each write. Unrelated or unsupported rows count as ignored. A stopped scan can be repeated because committed rows retain their source ID.
 3. **M2.5.3 · Live intake (implemented, pending device checks).** Opt in under پیامک بانکی after confirming a sender. Changing the source or disconnecting clears consent. Enabling starts a new receipt window. The historical scan remains separate.
 4. **M2.5.4 · Review screen (implemented).** Open پیامک‌های ثبت‌نشده from پیامک بانکی after connecting a source.
-5. **M2.5.5 · Device checks.** Test denial, revoked access, settings return, cancellation, older pages, replacement, disconnect, rotation and offline restart. Check distribution policy and installer restrictions before release.
+5. **[M2.5.5 · Device checks](02-device-check.md)** Test denial, revoked access, settings return, cancellation, older pages, replacement, disconnect, rotation and offline restart. Check distribution policy and installer restrictions before release.
 
 Disconnecting clears the binding. It does not revoke the OS permission. Access can be disabled in Android settings. The picker does not store messages or mark them read.
 

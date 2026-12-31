@@ -1,0 +1,103 @@
+package ir.finosha.data.sms
+
+import android.Manifest
+import android.app.job.JobScheduler
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.MatrixCursor
+import android.net.Uri
+import android.provider.Telephony
+import androidx.room.Room
+import ir.finosha.data.local.AccountRow
+import ir.finosha.data.local.FinanceDatabase
+import ir.finosha.data.toDomain
+import ir.finosha.domain.AccountLedger
+import ir.finosha.domain.Rial
+import ir.finosha.domain.sms.SourceSample
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowContentResolver
+
+@RunWith(RobolectricTestRunner::class)
+class InboxFlowTest {
+    private val address = "TEST.BANK"
+    private val body = "000000000000001234\r\n\u200f−۲,۵۰۰,۰۰۰\r\n1404/1/1-12:01\r\n۶,۵۰۰,۰۰۰:مانده"
+    private val opened = Instant.parse("2025-03-21T08:30:00Z")
+
+    private inner class Inbox : ContentProvider() {
+        override fun onCreate() = true
+        override fun getType(uri: Uri) = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = error("read only")
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = error("read only")
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = error("read only")
+
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+            selectionArgs: Array<out String>?, sortOrder: String?): MatrixCursor {
+            assertEquals(Telephony.Sms.Inbox.CONTENT_URI, uri)
+            val columns = requireNotNull(projection)
+            val cursor = MatrixCursor(columns.toList().toTypedArray())
+            if (selection == null) {
+                assertEquals(listOf("address"), columns.toList())
+                repeat(3) { cursor.addRow(listOf(address)) }
+                return cursor
+            }
+            assertEquals(address, selectionArgs?.first())
+            if (selection.contains("date >=")) assertEquals(opened.toEpochMilli().toString(), selectionArgs?.last())
+            val rows = listOf(body, "رمز خرید", body.replace("12:01", "12:02"))
+            rows.forEachIndexed { i, text ->
+                val fields = mapOf("_id" to (i + 1).toLong(), "date" to opened.plusSeconds(60L + i * 30).toEpochMilli(),
+                    "body" to text, "address" to address)
+                cursor.addRow(columns.map { fields.getValue(it) })
+            }
+            return cursor
+        }
+    }
+
+    @Test fun sampleToLedgerAndReviewWithoutManualSuffix() = runBlocking {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.READ_SMS)
+        ShadowContentResolver.registerProviderInternal("sms", Inbox())
+        val db = Room.inMemoryDatabaseBuilder(app, FinanceDatabase::class.java).build()
+        val store = SmsSources(app)
+        val row = AccountRow("test", "نمونه", "مهر ایران", 9_000_000, opened)
+        val account = row.toDomain()
+        val dao = db.ledgerDao()
+        try {
+            dao.create(row)
+            val sender = store.conversations().single()
+            val sample = requireNotNull(SourceSample.from(sender, store.messages(sender, null).rows.first().body))
+            store.connect(account, sample)
+            val binding = requireNotNull(store.binding(account))
+            assertEquals("1234", binding.suffix)
+            assertTrue(dao.entries(row.id).isEmpty())
+            val importer = MehrImporter(db)
+            val first = store.scan(account, binding, importer)
+            assertEquals(ScanReport(saved = 1, discrepancies = 1, ignored = 1), first)
+            assertEquals(Rial(6_500_000), dao.ledger(row.id).balance)
+            val pending = store.pending(AccountLedger(account, dao.ledger(row.id).entries), binding)
+            assertEquals(Rial(4_000_000), pending.single().expected)
+            assertEquals(Rial(6_500_000), pending.single().sample?.reportedBalance)
+            assertEquals(1, store.scan(account, binding, importer).duplicates)
+            assertEquals(2, dao.history(row.id).size)
+
+            store.setLive(account, binding, true)
+            val scheduler = requireNotNull(app.getSystemService(JobScheduler::class.java))
+            assertNotNull(scheduler.getPendingJob(SmsJobs.WATCH))
+            shadowOf(app).denyPermissions(Manifest.permission.READ_SMS)
+            assertTrue(runCatching { store.scan(account, binding, importer) }.exceptionOrNull() is SecurityException)
+            store.disconnect(row.id)
+            assertNull(store.window(row.id))
+            assertNull(store.binding(account))
+            assertNull(scheduler.getPendingJob(SmsJobs.WATCH))
+            assertEquals(1, dao.entries(row.id).size)
+        } finally {
+            db.close()
+        }
+    }
+}
