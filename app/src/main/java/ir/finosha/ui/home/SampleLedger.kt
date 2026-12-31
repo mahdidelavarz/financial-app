@@ -7,7 +7,7 @@ import ir.finosha.domain.Opening
 import ir.finosha.domain.Rial
 import java.time.Instant
 
-/** Fictional data that fills the home screen until storage exists. */
+/** Fictional data for Compose previews and UI tests only. */
 fun sampleLedger(): Ledger {
     fun entry(id: String, kind: EntryKind, toman: Long, at: String, title: String?) =
         Entry.of(id, kind, Rial(toman * 10), Instant.parse(at), title)

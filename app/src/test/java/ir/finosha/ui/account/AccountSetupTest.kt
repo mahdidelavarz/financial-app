@@ -68,12 +68,19 @@ class AccountSetupTest {
         enterAccount()
         compose.onNodeWithTag("unit").performScrollTo().performClick()
         compose.onNodeWithTag("save").performScrollTo().performClick()
-        awaitTag("saved-account")
+        awaitTag("balance-card")
         compose.activityRule.scenario.recreate()
-        awaitTag("saved-account")
+        awaitTag("balance-card")
         compose.onNodeWithText("حساب تست").assertExists()
+        compose.onNodeWithText("ملت").assertExists()
+        compose.onNodeWithTag("empty-ledger").assertExists()
+        compose.onNodeWithText("مشاهده داشبورد با داده‌های نمونه").assertDoesNotExist()
         compose.onNodeWithText("۱۰۰٫۱", substring = true).assertExists()
         compose.onNodeWithText("خرید کتاب").assertDoesNotExist()
+        compose.onNodeWithTag("dashboard-unit").performClick()
+        compose.onNodeWithText("۱٬۰۰۱", substring = true).assertExists()
+        compose.onNodeWithTag("dashboard-unit").performClick()
+        compose.onNodeWithText("۱۰۰٫۱", substring = true).assertExists()
     }
 
     @Test fun negativeOpeningCanBeCancelledThenConfirmed() {
@@ -81,10 +88,10 @@ class AccountSetupTest {
         compose.onNode(isToggleable()).performScrollTo().performClick()
         compose.onNodeWithTag("save").performScrollTo().performClick()
         compose.onNodeWithText("انصراف").performClick()
-        compose.onNodeWithTag("saved-account").assertDoesNotExist()
+        compose.onNodeWithTag("balance-card").assertDoesNotExist()
         compose.onNodeWithTag("save").performScrollTo().performClick()
         compose.onNodeWithText("تأیید و ذخیره").performClick()
-        awaitTag("saved-account")
+        awaitTag("balance-card")
         compose.onNodeWithText("−۱۰۰٫۱", substring = true).assertExists()
     }
 }

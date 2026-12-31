@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. M1.4 adds first-account setup and an offline summary. M1.5 will connect the live ledger to the dashboard.
+**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. M1.5 connects the first account to the live dashboard. M1.6 will add manual transaction controls.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -81,16 +81,25 @@ Use fictional amounts in toman.
 
 ## M1.4 · First account setup
 
-[AccountSetupViewModel](../../app/src/main/java/ir/finosha/ui/account/AccountSetupViewModel.kt) loads the first saved account. If it finds none, the [setup screen](../../app/src/main/java/ir/finosha/ui/account/AccountSetupScreen.kt) offers manual creation. A read failure shows a retry action. The first account uses a stable primary key to prevent duplicate creation.
+[AccountSetupViewModel](../../app/src/main/java/ir/finosha/ui/account/AccountSetupViewModel.kt) observes the first account and its ledger. If it finds none, the [setup screen](../../app/src/main/java/ir/finosha/ui/account/AccountSetupScreen.kt) offers manual creation. A read failure shows a retry action. The first account uses a stable primary key to prevent duplicate creation.
 
 - Enter a bank, account name, amount and local Jalali opening date and time. Switch units to convert the entered amount exactly. Confirm a negative opening before saving.
 - Optional details include the last four card digits, account suffix, palette ID and notes. Save only fictional data until backup is available.
-- Close and reopen offline. Verify the opening summary loads. The separately labeled sample dashboard contains fictional entries and never writes to the account.
+- Close and reopen offline. Verify that the dashboard loads the saved account directly.
 - Run the [account tests](../../app/src/test/java/ir/finosha/ui/account/AccountSetupTest.kt) with the app test suite. Account editing, live transaction history and entry creation remain outside this step.
+
+## M1.5 · Live dashboard
+
+The initial screen observes the primary account key used in M1.4. A missing account opens setup. A failed read shows a retry action. After creation, the committed Room snapshot switches the screen to [HomeScreen](../../app/src/main/java/ir/finosha/ui/home/HomeScreen.kt).
+
+- Show the saved account name, bank, Jalali opening time and current calculated balance. Switching units changes only presentation. Hiding the balance must survive a ledger update.
+- Show active transactions newest first. If none exist, show an empty state. Fictional data is confined to previews and tests. Entry controls are deferred to M1.6.
+- [LiveDashboardTest](../../app/src/test/java/ir/finosha/ui/LiveDashboardTest.kt) drives Room through the repository while the activity stays open. The setup tests cover creation and activity recreation.
+- This release uses schema v1 unchanged. A first-account dashboard does not yet support account selection or backup.
 
 ## Technical design
 
-**Next demo.** Observe the saved account ledger on the dashboard. Show an empty transaction list until real entries exist.
+**Next demo.** Enter a purchase from the dashboard, edit it, delete it and restore it. Verify the derived balance after each step and reopen offline.
 
 1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
 2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.

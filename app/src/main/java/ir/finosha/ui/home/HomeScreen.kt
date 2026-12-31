@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -16,13 +15,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,9 +60,11 @@ fun HomeScreen(
     bankName: String,
     ledger: Ledger,
     onOpenThemes: () -> Unit,
-    onAddEntry: () -> Unit,
-    unit: CurrencyUnit = CurrencyUnit.TOMAN,
 ) {
+    var unit by rememberSaveable { mutableStateOf(CurrencyUnit.TOMAN) }
+    val recent = remember(ledger.entries) {
+        ledger.entries.filter { it.isActive }.sortedByDescending { it.occurredAt }
+    }
     val colors = AppTheme.colors
     Column(
         Modifier
@@ -80,25 +82,43 @@ fun HomeScreen(
                 Icon(painterResource(R.drawable.ic_palette), "رنگ برنامه", tint = colors.text)
             }
         }
-        BalanceCard(ledger.balance, unit)
-        Text(
-            "تراکنش‌ها",
-            Modifier.padding(top = 24.dp, bottom = 8.dp),
-            color = colors.text,
-            style = MaterialTheme.typography.titleMedium,
-        )
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val recent = ledger.entries.filter { it.isActive }.sortedByDescending { it.occurredAt }
+            item {
+                BalanceCard(remember(ledger) { ledger.balance }, unit)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "شروع حساب  " + ledger.opening.at.toJalali(),
+                        Modifier.weight(1f),
+                        color = colors.textMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextButton(
+                        onClick = { unit = if (unit == CurrencyUnit.TOMAN) CurrencyUnit.RIAL else CurrencyUnit.TOMAN },
+                        modifier = Modifier.testTag("dashboard-unit"),
+                    ) {
+                        Text(if (unit == CurrencyUnit.TOMAN) "نمایش به ریال" else "نمایش به تومان")
+                    }
+                }
+                Text(
+                    "تراکنش‌ها",
+                    Modifier.padding(top = 12.dp, bottom = 8.dp),
+                    color = colors.text,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            if (recent.isEmpty()) {
+                item {
+                    Text(
+                        "هنوز تراکنشی ثبت نشده است",
+                        Modifier.fillMaxWidth().testTag("empty-ledger")
+                            .background(colors.surface, RoundedCornerShape(16.dp)).padding(24.dp),
+                        textAlign = TextAlign.Center,
+                        color = colors.textMuted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
             items(recent, key = { it.id }) { TransactionRow(it, unit) }
-        }
-        Button(
-            onAddEntry,
-            Modifier.fillMaxWidth().padding(vertical = 16.dp).heightIn(min = 56.dp),
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_add), null)
-            Spacer(Modifier.width(8.dp))
-            Text("ثبت تراکنش", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -229,5 +249,5 @@ private fun DarkPreview() = PreviewHome(ThemeMode.DARK)
 /** Change the palette here to compare colors in Android Studio without running the app. */
 @Composable
 private fun PreviewHome(mode: ThemeMode) = AppTheme(ThemeChoice(Palettes.Default, mode)) {
-    HomeScreen("حساب حقوق", "بانک ملت", sampleLedger(), onOpenThemes = {}, onAddEntry = {})
+    HomeScreen("حساب حقوق", "بانک ملت", sampleLedger(), onOpenThemes = {})
 }

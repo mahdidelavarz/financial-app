@@ -23,11 +23,10 @@ import ir.finosha.ui.theme.Palettes
 
 @Composable
 fun AccountSetupScreen(
-    state: SetupState,
+    state: SetupState.Pending,
     edit: (AccountDraft?) -> Unit,
     submit: () -> Unit,
     retry: () -> Unit,
-    preview: () -> Unit,
     chooseTheme: () -> Unit,
 ) {
     val colors = AppTheme.colors
@@ -47,28 +46,6 @@ fun AccountSetupScreen(
                 Button(retry) { Text("تلاش دوباره") }
             }
             is SetupState.Form -> AccountForm(state, edit, submit)
-            is SetupState.Ready -> {
-                val account = state.account
-                var unit by rememberSaveable { mutableStateOf(CurrencyUnit.TOMAN) }
-                Surface(Modifier.fillMaxWidth().testTag("saved-account"), RoundedCornerShape(20.dp),
-                    color = colors.card, contentColor = colors.onCard) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(account.name, style = MaterialTheme.typography.titleLarge)
-                        Text(account.bank)
-                        Text("موجودی اولیه")
-                        Text(account.opening.balance.display(unit) + " " + unit.label,
-                            style = MaterialTheme.typography.headlineLarge)
-                        Text(account.opening.at.toJalali())
-                    }
-                }
-                TextButton({
-                    unit = if (unit == CurrencyUnit.TOMAN) CurrencyUnit.RIAL else CurrencyUnit.TOMAN
-                }) { Text("تغییر واحد نمایش") }
-                Text("حساب روی این دستگاه ذخیره شده است. ثبت تراکنش هنوز فعال نیست.", color = colors.textMuted)
-            }
-        }
-        if (state is SetupState.Ready || state is SetupState.Form && !state.saving) {
-            OutlinedButton(preview, Modifier.fillMaxWidth()) { Text("مشاهده داشبورد با داده‌های نمونه") }
         }
     }
 }

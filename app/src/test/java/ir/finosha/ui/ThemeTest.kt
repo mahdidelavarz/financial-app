@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.graphics.createBitmap
 import ir.finosha.App
+import ir.finosha.ui.home.HomeScreen
+import ir.finosha.ui.home.sampleLedger
 import ir.finosha.ui.components.toJalali
 import ir.finosha.ui.theme.Palettes
 import ir.finosha.ui.theme.ThemeChoice
@@ -54,9 +56,17 @@ class ThemeTest {
         return Color(screenshot().getPixel(card.center.x.toInt(), card.top.toInt() + 8))
     }
 
+    private fun showFixture() {
+        compose.setContent {
+            App(theme, onThemeChange = { theme = it }) { openThemes ->
+                HomeScreen("حساب حقوق", "بانک ملت", sampleLedger(), openThemes)
+            }
+        }
+    }
+
     @Test
     fun `changing the theme state recolors a running screen`() {
-        compose.setContent { App(theme, onThemeChange = { theme = it }) }
+        showFixture()
         for (palette in Palettes.all) {
             for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
                 theme = ThemeChoice(palette, mode)
@@ -72,7 +82,7 @@ class ThemeTest {
 
     @Test
     fun `picker changes the palette`() {
-        compose.setContent { App(theme, onThemeChange = { theme = it }) }
+        showFixture()
         compose.onNodeWithContentDescription("رنگ برنامه").performClick()
         compose.onNodeWithText(Palettes.Blue.name).performClick()
         compose.waitForIdle()
@@ -82,7 +92,7 @@ class ThemeTest {
 
     @Test
     fun `hiding the balance removes it from the screen`() {
-        compose.setContent { App(theme, onThemeChange = {}) }
+        showFixture()
         val balance = "۹٬۹۰۰٬۰۰۰"
         compose.onNodeWithText(balance, substring = true).assertExists()
         compose.onNodeWithContentDescription("پنهان کردن مانده").performClick()

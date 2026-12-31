@@ -14,7 +14,10 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+private const val FIRST_ACCOUNT_ID = "primary"
 
 data class AccountDraft(
     val name: String = "",
@@ -57,7 +60,7 @@ data class AccountDraft(
         }
         // A stable first-account key makes concurrent setups conflict instead of duplicating the account.
         return Validation.Valid(Account(
-            id = "primary", name = name.trim(), bank = bank.trim(),
+            id = FIRST_ACCOUNT_ID, name = name.trim(), bank = bank.trim(),
             opening = Opening(if (negative) -value else value, stamp),
             cardLastFour = digits.ifEmpty { null }, accountSuffix = accountDigits.ifEmpty { null },
             color = color, description = notes.trim().ifEmpty { null },
@@ -84,15 +87,16 @@ private fun parseOpening(date: String, time: String, zone: ZoneId): Instant? {
 }
 
 sealed interface SetupState {
-    data object Loading : SetupState
-    data object ReadError : SetupState
-    data class Ready(val account: Account) : SetupState
+    sealed interface Pending : SetupState
+    data object Loading : Pending
+    data object ReadError : Pending
+    data class Ready(val snapshot: AccountLedger) : SetupState
     data class Form(
         val draft: AccountDraft = AccountDraft.now(),
         val error: String? = null,
         val saving: Boolean = false,
         val confirm: Account? = null,
-    ) : SetupState
+    ) : Pending
 }
 
 @HiltViewModel
@@ -100,14 +104,25 @@ class AccountSetupViewModel @Inject constructor(private val repository: LedgerRe
     private val mutable = MutableStateFlow<SetupState>(SetupState.Loading)
     val state = mutable.asStateFlow()
 
+    private var observation: Job? = null
+
     init { load() }
 
     fun load() {
+        observation?.cancel()
         mutable.value = SetupState.Loading
-        viewModelScope.launch {
+        observation = viewModelScope.launch {
             try {
-                val account = repository.observeAccounts().first().firstOrNull()
-                mutable.value = if (account == null) SetupState.Form() else SetupState.Ready(account)
+                // M1.4 and M1.5 share the same stable first-account key.
+                repository.observeLedger(FIRST_ACCOUNT_ID).collect { snapshot ->
+                    mutable.update { previous ->
+                        when {
+                            snapshot != null -> SetupState.Ready(snapshot)
+                            previous is SetupState.Form -> previous
+                            else -> SetupState.Form()
+                        }
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -140,7 +155,7 @@ class AccountSetupViewModel @Inject constructor(private val repository: LedgerRe
         viewModelScope.launch {
             try {
                 repository.createAccount(account)
-                mutable.value = SetupState.Ready(account)
+                // Only the committed Room snapshot takes the user to the dashboard.
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
