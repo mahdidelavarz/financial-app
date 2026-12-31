@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import ir.finosha.domain.Account
@@ -33,6 +35,34 @@ internal class SmsSources(private val context: Context) {
         return MehrBinding(address, saved[suffixKey(account.id)])
     }
 
+    private fun startKey(id: String) = longPreferencesKey("live_start_$id")
+    private fun checkpointKey(id: String) = longPreferencesKey("live_check_$id")
+
+    private fun Preferences.window(id: String): LiveWindow? {
+        val start = this[startKey(id)] ?: return null
+        return LiveWindow(start, this[checkpointKey(id)] ?: start)
+    }
+
+    suspend fun window(id: String) = context.sources.data.first().window(id)
+
+    suspend fun setLive(account: Account, expected: MehrBinding, enabled: Boolean) {
+        context.sources.edit {
+            if (enabled) {
+                if (!allowed()) throw SecurityException()
+                check(it[senderKey(account.id)] == expected.sender && it[suffixKey(account.id)] == expected.suffix)
+                check(expected.suffix != null || account.accountSuffix.orEmpty().length >= 4)
+                it[startKey(account.id)] = System.currentTimeMillis()
+            } else it.remove(startKey(account.id))
+            it.remove(checkpointKey(account.id))
+        }
+        if (enabled) {
+            if (!SmsJobs.enable(context, account.id)) {
+                setLive(account, expected, false)
+                throw IOException()
+            }
+        } else SmsJobs.cancel(context)
+    }
+
     fun allowed() = context.checkSelfPermission(Manifest.permission.READ_SMS) ==
         PackageManager.PERMISSION_GRANTED
 
@@ -41,16 +71,22 @@ internal class SmsSources(private val context: Context) {
         require(sample.match(account) != SourceSample.Match.MISMATCH)
         context.sources.edit {
             if (!allowed()) throw SecurityException()
+            it.remove(startKey(account.id))
+            it.remove(checkpointKey(account.id))
             it[senderKey(account.id)] = sample.sender
             it[suffixKey(account.id)] = sample.candidate.accountSuffix
         }
+        SmsJobs.cancel(context)
     }
 
     suspend fun disconnect(id: String) {
         context.sources.edit {
+            it.remove(startKey(id))
+            it.remove(checkpointKey(id))
             it.remove(senderKey(id))
             it.remove(suffixKey(id))
         }
+        SmsJobs.cancel(context)
     }
 
     // Only the confirmed address is queried. Drop unrelated bodies, including OTPs,
@@ -59,14 +95,19 @@ internal class SmsSources(private val context: Context) {
         account: Account,
         source: MehrBinding,
         importer: MehrImporter,
+        live: LiveWindow? = null,
     ): ScanReport = withContext(Dispatchers.IO) {
         val address = source.sender
         require(address.isNotBlank())
         check(binding(account) == source)
         if (!allowed()) throw SecurityException()
+        val opening = account.opening.at.toEpochMilli()
+        val since = live?.from(opening) ?: opening
+        val started = System.currentTimeMillis()
+        if (live != null) check(window(account.id) == live)
         val cursor = context.contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI, arrayOf("_id", "date", "address", "body"),
-            "address = ? AND date >= ?", arrayOf(address, account.opening.at.toEpochMilli().toString()),
+            "address = ? AND date >= ?", arrayOf(address, since.toString()),
             "date ASC, _id ASC",
         ) ?: throw IOException()
         val candidates = mutableListOf<InboxSms>()
@@ -75,6 +116,7 @@ internal class SmsSources(private val context: Context) {
             while (it.moveToNext()) {
                 currentCoroutineContext().ensureActive()
                 if (!allowed()) throw SecurityException()
+                if (live != null && !live.accepts(it.getLong(1), opening)) continue
                 val body = it.getString(3)
                 if (it.getString(2) != address || body == null || parseMehrIran(body) == null ||
                     it.getLong(0) <= 0 || it.getLong(1) <= 0) {
@@ -87,7 +129,11 @@ internal class SmsSources(private val context: Context) {
         val results = importer.importBatch(candidates) {
             if (!allowed()) throw SecurityException()
             check(binding(account) == source)
+            if (live != null) check(window(account.id) == live)
             mapOf(account.id to source)
+        }
+        if (live != null) context.sources.edit {
+            if (it.window(account.id) == live) it[checkpointKey(account.id)] = started
         }
         results.fold(ScanReport(ignored = skipped)) { report, (_, result) -> report.record(result) }
     }

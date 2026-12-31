@@ -33,6 +33,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
     val context = LocalContext.current
     val store = remember { SmsSources(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    var live by remember { mutableStateOf(false) }
     var binding by remember { mutableStateOf<MehrBinding?>(null) }
     val sender = binding?.sender
     var picking by remember { mutableStateOf(false) }
@@ -70,10 +71,16 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
         }
     }
 
-    LaunchedEffect(account.id) { runTask { binding = store.binding(account) } }
+    LaunchedEffect(account.id) {
+        runTask {
+            binding = store.binding(account)
+            live = store.window(account.id) != null
+            denied = binding != null && !store.allowed()
+        }
+    }
     LifecycleResumeEffect(Unit) {
         if (store.allowed()) denied = false
-        else if (picking || selected != null || confirmScan) unavailable()
+        else if (binding != null || picking || selected != null || confirmScan) unavailable()
         onPauseOrDispose { }
     }
     var requestingScan by remember { mutableStateOf(false) }
@@ -144,6 +151,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                         Button(onClick = {
                             runTask {
                                 store.connect(account, sample)
+                                live = false
                                 report = null
                                 binding = MehrBinding(sample.sender, sample.candidate.accountSuffix)
                                 selected = null
@@ -171,6 +179,26 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                         if (binding?.suffix == null && account.accountSuffix.orEmpty().length < 4) {
                             Text("برای تکمیل اتصال، یک پیامک تراکنش را دوباره انتخاب کنید.")
                         } else {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("ثبت خودکار پیامک‌های جدید", Modifier.weight(1f))
+                                Switch(
+                                    checked = live,
+                                    enabled = !busy && (live || !denied),
+                                    modifier = Modifier.testTag("sms-auto"),
+                                    onCheckedChange = { enabled ->
+                                        val source = binding ?: return@Switch
+                                        runTask {
+                                            store.setLive(account, source, enabled)
+                                            live = enabled
+                                        }
+                                    },
+                                )
+                            }
+                            Text(
+                                if (denied && live) "ثبت خودکار تا بازگشت مجوز متوقف است."
+                                else "از زمان فعال‌سازی، پیامک‌های همین فرستنده در پس‌زمینه بررسی می‌شوند. ثبت ممکن است با تأخیر انجام شود. تغییر فرستنده این گزینه را خاموش می‌کند.",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                             Button(onClick = {
                                 if (store.allowed()) confirmScan = true
                                 else {
@@ -199,6 +227,7 @@ internal fun SmsSourceSheet(account: Account, importer: MehrImporter, close: () 
                         TextButton({
                             runTask {
                                 store.disconnect(account.id)
+                                live = false
                                 report = null
                                 binding = null
                             }
