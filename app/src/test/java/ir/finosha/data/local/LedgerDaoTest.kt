@@ -123,14 +123,41 @@ class LedgerDaoTest {
             withFile { saved ->
                 saved.create(account)
                 saved.commit("a", LedgerChange.Add(expense))
+                saved.commit("a", LedgerChange.Edit(expense.copy(change = Rial(-201))))
+                saved.commit("a", LedgerChange.Delete(expense.id, at.plusSeconds(1)))
             }
             withFile { saved ->
                 assertEquals(account, saved.account("a"))
-                assertEquals(Rial(700), saved.ledger("a").balance)
-                assertEquals(2, saved.history("a").size)
+                assertEquals(Rial(1001), saved.ledger("a").balance)
+                assertFalse(saved.ledger("a").entries.single().isActive)
+                saved.commit("a", LedgerChange.Restore(expense.id))
+            }
+            withFile { saved ->
+                assertEquals(Rial(800), saved.ledger("a").balance)
+                assertEquals(expense.copy(change = Rial(-201)), saved.ledger("a").entries.single())
+                assertEquals(5, saved.history("a").size)
             }
         } finally {
             context.deleteDatabase(name)
+        }
+    }
+
+    @Test fun failureWritingHistoryAlsoRollsBackEditsAndOpeningCorrections() = runBlocking {
+        dao.commit("a", LedgerChange.Add(expense))
+        db.openHelper.writableDatabase.execSQL("""
+            CREATE TRIGGER fail_history BEFORE INSERT ON audit_log
+            BEGIN SELECT RAISE(ABORT, 'audit failed'); END
+        """.trimIndent())
+        for (change in listOf(LedgerChange.Edit(expense.copy(change = Rial(-1))),
+            LedgerChange.Delete(expense.id, at), LedgerChange.CorrectOpening(Opening(Rial(0), at)))) {
+            try {
+                dao.commit("a", change, -301)
+                fail("Expected failed audit")
+            } catch (_: SQLiteException) {
+                assertEquals(account, dao.account("a"))
+                assertEquals(expense, dao.ledger("a").entries.single())
+                assertEquals(2, dao.history("a").size)
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 # Dashboard MVP
 
-**Resume here → [M1 · Track one account offline](01-account.md)**
+**Resume here → [M1.7 phone check](01-account.md#m17-review), then Backup · export and restore**
 
 These are proposed build steps within phase A. Each ends with a demonstration on a phone. Only expand the next step when work on it begins. Keep its decisions, examples and open question together. After a demo, record the result and move the link above.
 

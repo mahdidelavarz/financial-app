@@ -123,4 +123,36 @@ class LedgerTest {
         assertThrows(IllegalArgumentException::class.java) { entry("a", EXPENSE, 0) }
         assertThrows(IllegalArgumentException::class.java) { entry("a", EXPENSE, -1) }
     }
+
+    @Test fun netBalanceCannotMaskOverflowingIncomeOrExpenses() {
+        for (kind in listOf(INCOME, EXPENSE)) {
+            val offset = if (kind == INCOME) -100L else 100L
+            val ledger = Ledger(Opening(Rial(offset), openedAt)).after(
+                Add(Entry.of("large", kind, Rial(Long.MAX_VALUE), later))
+            )
+            assertEquals(Preview.Rejected(Rejection.AMOUNT_TOO_LARGE),
+                ledger.preview(Add(Entry.of("last", kind, Rial(1), later))))
+        }
+    }
+
+    @Test fun correctingOpeningCanTemporarilyExceedLongWithoutOverflowingTheFinalBalance() {
+        val ledger = opened(0).after(Add(entry("credit", INCOME, 10)), Add(entry("debit", EXPENSE, 10)))
+        val corrected = ledger.after(CorrectOpening(Opening(Rial(Long.MAX_VALUE), openedAt)))
+        assertEquals(Rial(Long.MAX_VALUE), corrected.balance)
+        assertEquals(Preview.Rejected(Rejection.AMOUNT_TOO_LARGE),
+            corrected.preview(Delete("debit", later)))
+    }
+
+    @Test fun manyEntriesKeepExactTotalsWithAdjustmentsAndDeletions() {
+        val entries = List(10000) { i ->
+            val kind = EntryKind.entries[i % 4]
+            Entry.of(i.toString(), kind, Rial(101), later).copy(
+                deletedAt = if (i % 5 == 0) later else null
+            )
+        }
+        val ledger = Ledger(Opening(Rial(7), openedAt), entries)
+        assertEquals(Rial(7), ledger.balance)
+        assertEquals(Rial(202000), ledger.income)
+        assertEquals(Rial(202000), ledger.expenses)
+    }
 }

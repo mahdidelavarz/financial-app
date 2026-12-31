@@ -1,5 +1,6 @@
 package ir.finosha.domain
 
+import java.math.BigInteger
 import java.time.Instant
 
 data class Opening(val balance: Rial, val at: Instant)
@@ -73,19 +74,28 @@ sealed interface Preview {
 /** One account's opening balance and entries. The balance is always derived. */
 data class Ledger(val opening: Opening, val entries: List<Entry> = emptyList()) {
 
-    val balance: Rial get() = active.fold(opening.balance) { sum, entry -> sum + entry.change }
+    // Fast path stays in Long. An intermediate overflow can be cancelled by a later
+    // entry, so use an exact sum before deciding whether the final balance fits.
+    val balance: Rial get() = try {
+        entries.fold(opening.balance) { sum, e -> if (e.isActive) sum + e.change else sum }
+    } catch (_: ArithmeticException) {
+        val exact = entries.fold(BigInteger.valueOf(opening.balance.value)) { sum, e ->
+            if (e.isActive) sum + BigInteger.valueOf(e.change.value) else sum
+        }
+        Rial(exact.longValueExact())
+    }
+
     val income: Rial get() = total(EntryType.INCOME)
     val expenses: Rial get() = -total(EntryType.EXPENSE)
 
-    private val active get() = entries.filter { it.isActive }
-
-    private fun total(type: EntryType) =
-        active.filter { it.type == type }.fold(Rial.ZERO) { sum, entry -> sum + entry.change }
+    private fun total(type: EntryType) = entries.fold(Rial.ZERO) { sum, entry ->
+        if (entry.isActive && entry.type == type) sum + entry.change else sum
+    }
 
     /** Works out the result of [change] without modifying this ledger. */
     fun preview(change: LedgerChange): Preview {
         val next = apply(change)
-        if (next.active.any { it.occurredAt < next.opening.at }) {
+        if (next.entries.any { it.isActive && it.occurredAt < next.opening.at }) {
             val reason = if (change is LedgerChange.CorrectOpening) {
                 Rejection.OPENING_AFTER_ENTRY
             } else {
@@ -94,6 +104,9 @@ data class Ledger(val opening: Opening, val entries: List<Entry> = emptyList()) 
             return Preview.Rejected(reason)
         }
         val after = try {
+            // Offsetting cash flows can hide an overflow in either reported total.
+            next.income
+            next.expenses
             next.balance
         } catch (_: ArithmeticException) {
             return Preview.Rejected(Rejection.AMOUNT_TOO_LARGE)

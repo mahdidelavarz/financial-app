@@ -14,7 +14,7 @@ abstract class LedgerDao {
     @Query("SELECT * FROM accounts WHERE id = :id")
     abstract suspend fun account(id: String): AccountRow?
 
-    // Keep insertion order stable for checked arithmetic, including after edits.
+    // Read in insertion order. Display sorting belongs to the dashboard.
     @Query("SELECT * FROM entries WHERE accountId = :id ORDER BY rowid")
     abstract suspend fun entries(id: String): List<EntryRow>
 

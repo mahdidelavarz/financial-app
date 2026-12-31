@@ -17,7 +17,7 @@ import ir.finosha.ui.components.label
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EntrySheet(state: EditorState, edit: (EntryDraft?) -> Unit, submit: () -> Unit,
+fun EntrySheet(state: EditorState, edit: (EntryDraft?) -> Unit, submit: () -> Unit, confirm: (EditorState) -> Unit,
                delete: () -> Unit, close: () -> Unit) {
     val d = state.draft
     val opening = d.mode == EditorMode.OPENING
@@ -99,7 +99,7 @@ fun EntrySheet(state: EditorState, edit: (EntryDraft?) -> Unit, submit: () -> Un
                     Text(if (state.deleting) "مانده تغییر می‌کند. می‌توانید این تراکنش را از حذف‌شده‌ها بازیابی کنید."
                         else "مانده پس از تغییر: " + requireNotNull(state.warning).balance.display(d.unit) + " " + d.unit.label)
                 },
-                confirmButton = { TextButton(submit, Modifier.testTag("confirm-change")) {
+                confirmButton = { TextButton({ confirm(state) }, Modifier.testTag("confirm-change")) {
                     Text(if (state.deleting) "حذف" else "تأیید تغییر")
                 } },
                 dismissButton = { TextButton(cancel, Modifier.testTag("cancel-change")) { Text("انصراف") } })

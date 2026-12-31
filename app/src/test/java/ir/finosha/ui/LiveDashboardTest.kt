@@ -1,11 +1,16 @@
 package ir.finosha.ui
 
 import androidx.compose.ui.test.*
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import ir.finosha.MainActivity
+import ir.finosha.ui.entry.EntryViewModel
+import ir.finosha.ui.entry.EntryDraft
+import ir.finosha.ui.account.AccountSetupViewModel
+import ir.finosha.ui.account.SetupState
 import ir.finosha.data.local.FinanceDatabase
 import ir.finosha.domain.*
 import java.time.Instant
@@ -173,6 +178,67 @@ class LiveDashboardTest {
             Assert.assertEquals(Rial(5000), ledger.income)
             Assert.assertEquals(Rial.ZERO, ledger.expenses)
             Assert.assertEquals(2, ledger.entries.size)
+        }
+    }
+
+    @Test fun repeatedSaveCannotApproveANegativeOpening() {
+        awaitText("اولین حساب بانکی")
+        val vm = compose.runOnIdle { ViewModelProvider(compose.activity)[AccountSetupViewModel::class.java] }
+        compose.runOnIdle {
+            val form = vm.state.value as SetupState.Form
+            vm.edit(form.draft.copy(name = "حساب", bank = "ملت", amount = "100", negative = true))
+            vm.submit()
+            val dialog = vm.state.value as SetupState.Form
+            Assert.assertNotNull(dialog.confirm)
+            vm.submit()
+            Assert.assertSame(dialog, vm.state.value)
+            vm.edit(dialog.draft)
+            vm.confirm(dialog)
+            Assert.assertNull((vm.state.value as SetupState.Form).confirm)
+        }
+        runBlocking { Assert.assertNull(database.ledgerDao().account("primary")) }
+    }
+
+    @Test fun repeatedSubmitAndStaleConfirmationCannotApproveAnExpense() {
+        startAccount()
+        val account = runBlocking { database.ledgerDao().account("primary")!! }
+        val draft = EntryDraft.start(Account("primary", "خانه", "ملی", account.opening()),
+            CurrencyUnit.TOMAN).copy(amount = "20000", date = "1405/11/01")
+        val vm = compose.runOnIdle {
+            ViewModelProvider(compose.activity)[EntryViewModel::class.java].also { it.open(draft); it.submit() }
+        }
+        awaitText("مانده پس از تغییر")
+        compose.runOnIdle {
+            val warning = vm.state.value!!
+            vm.submit()
+            Assert.assertSame(warning, vm.state.value)
+            vm.edit(draft.copy(amount = "30000"))
+            vm.confirm(warning)
+            Assert.assertNull(vm.state.value!!.warning)
+        }
+        runBlocking { Assert.assertEquals(1, database.ledgerDao().history("primary").size) }
+    }
+
+    @Test fun cancellingNegativeIncomeDeletionPreservesBothRowsAndHistory() {
+        startAccount()
+        val at = Instant.parse("2026-12-24T09:00:00Z")
+        runBlocking {
+            repository.commit("primary", LedgerChange.Add(Entry("in", EntryType.INCOME, Rial(50000), at, "پاداش")))
+            repository.commit("primary", LedgerChange.Add(Entry("out", EntryType.EXPENSE, Rial(-140000), at)))
+        }
+        awaitText("۱٬۰۰۰")
+        compose.onNodeWithText("پاداش").performClick()
+        click("entry-delete")
+        compose.onNodeWithTag("confirm-change").performClick()
+        awaitText("−۴٬۰۰۰")
+        compose.onNodeWithTag("cancel-change").performClick()
+        compose.onNodeWithText("انصراف").performScrollTo().performClick()
+        awaitClosed()
+        awaitText("۱٬۰۰۰")
+        runBlocking {
+            val dao = database.ledgerDao()
+            Assert.assertEquals(3, dao.history("primary").size)
+            Assert.assertTrue(dao.ledger("primary").entries.all { it.isActive })
         }
     }
 }

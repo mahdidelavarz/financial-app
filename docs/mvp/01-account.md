@@ -1,6 +1,6 @@
 # M1 · Track one account offline
 
-**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. M1.5 connects the first account to the live dashboard. M1.6 adds manual transaction controls. M1.7 is the final integration review.
+**Status** — Requirements agreed (Q1–Q13). Money and balance rules implemented in plain Kotlin with tests. Room storage and the repository are in place. M1.5 connects the first account to the live dashboard. M1.6 adds manual transaction controls. M1.7 covers integration checks. A phone demo remains pending.
 
 **User story** — I can check my balance after entering a purchase and fix a typo without losing track of the amount.
 
@@ -105,9 +105,16 @@ The initial screen observes the primary account key used in M1.4. A missing acco
 - [EntryViewModel](../../app/src/main/java/ir/finosha/ui/entry/EntryViewModel.kt) keeps the draft and the exact change awaiting confirmation. If a write would worsen a negative balance, the [editor](../../app/src/main/java/ir/finosha/ui/entry/EntrySheet.kt) presents the projected amount. Cancellation leaves the ledger untouched. Room validates the projection again when confirmed.
 - Account setup and transaction entry use the same local Jalali parser. A new entry defaults to the current minute. Edits retain the original timestamp precision when the displayed date and time are unchanged.
 
-## Technical design
+## M1.7 review
 
-**M1.7 review.** Run the acceptance checks above, including process restarts and recovery on a device. Export and restore remain separate work before storing real financial records.
+- A repeated save cannot accept a warning. Confirmation belongs to the displayed draft. Editing or cancelling invalidates it. Room checks the projected balance again before writing.
+- Validate income and expenses independently even when the net balance fits. When an intermediate sum overflows, compute the exact final balance before deciding whether to reject the change.
+- The Room tests reopen a file-backed database across changes, verify balances and history, and simulate audit failures to check rollback. The UI tests include cancelling a deletion that would leave the account negative.
+- Totals scan entries without allocating filtered lists. The 10,000-entry test checks correctness only. Reads still load the ledger and the dashboard sorts rows. Measure on a phone before scaling to bulk imports.
+
+**Phone check pending.** Complete the acceptance demo offline, force-stop the app, reopen it and verify the balance, deleted list and restored entries. Reopening a database in Robolectric does not exercise Android process recovery. Export and restore are required before using real records.
+
+## Technical design
 
 1. **Account** stores the opening amount in integer rials, its timestamp and the account details above.
 2. **Ledger entry** stores an ID, account ID, type, signed change in rials, transaction timestamp, optional text and deletion timestamp. Users enter a positive magnitude. Derive the sign from the type, with an explicit increase or decrease choice for adjustments.

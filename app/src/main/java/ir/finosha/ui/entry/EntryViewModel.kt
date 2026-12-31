@@ -98,6 +98,17 @@ class EntryViewModel @Inject constructor(private val repository: LedgerRepositor
 
     fun submit() {
         val current = mutable.value ?: return
+        if (current.deleting || current.warning != null) return
+        persist(current)
+    }
+
+    /** Only a click on the currently displayed dialog can authorize this write. */
+    fun confirm(displayed: EditorState) {
+        if (displayed !== mutable.value || (!displayed.deleting && displayed.warning == null)) return
+        persist(displayed)
+    }
+
+    private fun persist(current: EditorState) {
         if (current.saving) return
         val d = current.draft
         fun invalid(message: String) { mutable.value = current.copy(error = message) }
@@ -129,7 +140,7 @@ class EntryViewModel @Inject constructor(private val repository: LedgerRepositor
                     is WriteResult.Rejected -> idle.copy(error = when (result.reason) {
                         Rejection.BEFORE_OPENING -> "زودترین زمان مجاز: " + d.account.opening.at.toJalali()
                         Rejection.OPENING_AFTER_ENTRY -> "شروع حساب نمی‌تواند بعد از اولین تراکنش فعال باشد"
-                        Rejection.AMOUNT_TOO_LARGE -> "مانده از محدوده مجاز خارج می‌شود"
+                        Rejection.AMOUNT_TOO_LARGE -> "مانده یا مجموع تراکنش‌ها از محدوده مجاز خارج می‌شود"
                     })
                 }
             } catch (e: CancellationException) {

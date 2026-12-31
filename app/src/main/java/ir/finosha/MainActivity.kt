@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 App(current, onThemeChange = { scope.launch { themeStore.save(it) } }) { openThemes ->
                     when (val screen = state) {
                         is SetupState.Pending -> AccountSetupScreen(
-                            screen, setup::edit, setup::submit, setup::load, openThemes,
+                            screen, setup::edit, setup::submit, setup::confirm, setup::load, openThemes,
                         )
                         is SetupState.Ready -> {
                             val account = screen.snapshot.account
@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
                             )
                             val editing by editor.state.collectAsStateWithLifecycle()
                             editing?.let {
-                                EntrySheet(it, editor::edit, editor::submit, editor::requestDelete, editor::close)
+                                EntrySheet(it, editor::edit, editor::submit, editor::confirm, editor::requestDelete, editor::close)
                             }
                         }
                     }

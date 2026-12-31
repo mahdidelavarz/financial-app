@@ -26,6 +26,7 @@ fun AccountSetupScreen(
     state: SetupState.Pending,
     edit: (AccountDraft?) -> Unit,
     submit: () -> Unit,
+    confirm: (SetupState.Form) -> Unit,
     retry: () -> Unit,
     chooseTheme: () -> Unit,
 ) {
@@ -45,13 +46,13 @@ fun AccountSetupScreen(
                 Text("خواندن اطلاعات حساب ممکن نشد", color = colors.expense)
                 Button(retry) { Text("تلاش دوباره") }
             }
-            is SetupState.Form -> AccountForm(state, edit, submit)
+            is SetupState.Form -> AccountForm(state, edit, submit) { confirm(state) }
         }
     }
 }
 
 @Composable
-private fun AccountForm(form: SetupState.Form, edit: (AccountDraft?) -> Unit, submit: () -> Unit) {
+private fun AccountForm(form: SetupState.Form, edit: (AccountDraft?) -> Unit, submit: () -> Unit, confirm: () -> Unit) {
     val d = form.draft
     val colors = AppTheme.colors
     var extra by rememberSaveable { mutableStateOf(false) }
@@ -116,7 +117,7 @@ private fun AccountForm(form: SetupState.Form, edit: (AccountDraft?) -> Unit, su
     form.confirm?.let { account ->
         AlertDialog(onDismissRequest = { edit(d) }, title = { Text("تأیید موجودی منفی") },
             text = { Text(account.opening.balance.display(d.unit) + " " + d.unit.label) },
-            confirmButton = { TextButton(submit) { Text("تأیید و ذخیره") } },
+            confirmButton = { TextButton(confirm) { Text("تأیید و ذخیره") } },
             dismissButton = { TextButton({ edit(d) }) { Text("انصراف") } })
     }
 }

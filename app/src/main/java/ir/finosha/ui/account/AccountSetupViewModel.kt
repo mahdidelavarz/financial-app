@@ -125,17 +125,26 @@ class AccountSetupViewModel @Inject constructor(private val repository: LedgerRe
 
     fun submit() {
         val form = mutable.value as? SetupState.Form ?: return
-        if (form.saving) return
+        if (form.saving || form.confirm != null) return
         val result = form.draft.validate()
         if (result is Validation.Error) {
             mutable.value = form.copy(error = result.message)
             return
         }
         val account = (result as Validation.Valid).account
-        if (account.opening.balance < Rial.ZERO && form.confirm != account) {
+        if (account.opening.balance < Rial.ZERO) {
             mutable.value = form.copy(confirm = account)
             return
         }
+        save(form, account)
+    }
+
+    fun confirm(displayed: SetupState.Form) {
+        if (displayed !== mutable.value || displayed.saving) return
+        save(displayed, displayed.confirm ?: return)
+    }
+
+    private fun save(form: SetupState.Form, account: Account) {
         mutable.value = form.copy(saving = true, confirm = null, error = null)
         viewModelScope.launch {
             try {
