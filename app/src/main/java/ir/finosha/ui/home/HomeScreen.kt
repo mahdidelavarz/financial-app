@@ -47,6 +47,7 @@ import ir.finosha.R
 import ir.finosha.domain.CurrencyUnit
 import ir.finosha.domain.Entry
 import ir.finosha.domain.EntryType
+import ir.finosha.domain.Portfolio
 import ir.finosha.domain.Ledger
 import ir.finosha.domain.Rial
 import ir.finosha.ui.components.display
@@ -66,9 +67,19 @@ fun HomeScreen(
     onEntry: (Entry?, CurrencyUnit) -> Unit = { _, _ -> },
     onOpening: (CurrencyUnit) -> Unit = {},
     onSmsSource: () -> Unit = {},
+    portfolio: Portfolio? = null,
+    selectedId: String = "",
+    selectAccount: (String) -> Unit = {},
+    addAccount: () -> Unit = {},
 ) {
     var unit by rememberSaveable { mutableStateOf(CurrencyUnit.TOMAN) }
-    var deleted by rememberSaveable { mutableStateOf(false) }
+    var visible by rememberSaveable { mutableStateOf(true) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var deleted by rememberSaveable(selectedId) { mutableStateOf(false) }
+    if (picking && portfolio != null) {
+        AccountPicker(portfolio, selectedId, unit, visible, { picking = false },
+            { picking = false; selectAccount(it) }, { picking = false; addAccount() })
+    }
     val recent = remember(ledger.entries, deleted) {
         ledger.entries.filter { it.isActive != deleted }.sortedByDescending { it.occurredAt }
     }
@@ -92,9 +103,11 @@ fun HomeScreen(
                 Icon(painterResource(R.drawable.ic_palette), "رنگ برنامه", tint = colors.text)
             }
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.weight(1f).testTag("account-ledger"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                BalanceCard(remember(ledger) { ledger.balance }, unit)
+                BalanceCard(remember(ledger) { ledger.balance }, unit, visible,
+                    portfolio?.takeIf { it.accounts.size > 1 }?.displayTotal(unit, visible)
+                ) { visible = !visible }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "شروع حساب  " + ledger.opening.at.toJalali(),
@@ -109,8 +122,13 @@ fun HomeScreen(
                         Text(if (unit == CurrencyUnit.TOMAN) "نمایش به ریال" else "نمایش به تومان")
                     }
                 }
-                TextButton({ onOpening(unit) }, Modifier.testTag("opening-edit")) {
-                    Text("اصلاح موجودی اولیه")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton({ onOpening(unit) }, Modifier.testTag("opening-edit")) {
+                        Text("اصلاح موجودی اولیه")
+                    }
+                    if (portfolio != null) {
+                        TextButton({ picking = true }, Modifier.testTag("accounts")) { Text("همه حساب‌ها") }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (deleted) "حذف‌شده‌ها" else "تراکنش‌ها", Modifier.weight(1f),
@@ -149,9 +167,9 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BalanceCard(balance: Rial, unit: CurrencyUnit) {
+private fun BalanceCard(balance: Rial, unit: CurrencyUnit, visible: Boolean, combined: String?, toggle: () -> Unit) {
     val colors = AppTheme.colors
-    var visible by rememberSaveable { mutableStateOf(true) }
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -159,7 +177,7 @@ private fun BalanceCard(balance: Rial, unit: CurrencyUnit) {
             .clip(RoundedCornerShape(20.dp))
             .background(colors.card)
             .drawBehind { drawCardLines(colors.cardLines) }
-            .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
+            .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = if (combined == null) 28.dp else 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -168,7 +186,7 @@ private fun BalanceCard(balance: Rial, unit: CurrencyUnit) {
                 color = colors.onCard,
                 style = MaterialTheme.typography.bodyLarge,
             )
-            IconButton({ visible = !visible }) {
+            IconButton(toggle) {
                 Icon(
                     painterResource(if (visible) R.drawable.ic_eye else R.drawable.ic_eye_off),
                     if (visible) "پنهان کردن مانده" else "نمایش مانده",
@@ -190,6 +208,10 @@ private fun BalanceCard(balance: Rial, unit: CurrencyUnit) {
                 color = colors.onCard,
                 style = MaterialTheme.typography.bodyLarge,
             )
+        }
+        if (combined != null) {
+            Text("جمع مانده‌ها   " + combined, Modifier.testTag("combined-balance"),
+                color = colors.onCard, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

@@ -70,7 +70,7 @@ Disconnecting clears the binding. It does not revoke the OS permission. Access c
 
 Only the confirmed address is queried. The window starts no earlier than both the account opening and the latest opt-in. Success advances a checkpoint to the start of the pass with two minutes of overlap. A failed pass does not advance it. Existing source IDs deduplicate manual and automatic scans. Permission revocation suspends access. Restoring permission can catch up from the previous checkpoint. Switch off to discard the previous window. Delayed inserts older than the overlap, ambiguous results and balance discrepancies may require a manual scan. Review unresolved messages on demand.
 
-Device acceptance: verify opt-in excludes an earlier message, a new matching message posts once with the screen off, repeat scan reports a duplicate, and disconnect prevents writes. Repeat after a reboot, permission removal and regrant. Scheduler IDs assume M2's single account. Revisit before M3.
+Device acceptance: verify opt-in excludes an earlier message, a new matching message posts once with the screen off, repeat scan reports a duplicate, and disconnect prevents writes. Repeat after a reboot, permission removal and regrant. M3.1 shares the scheduler across opted-in accounts with separate receipt windows.
 
 ### Review and diagnosis
 

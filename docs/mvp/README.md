@@ -1,6 +1,6 @@
 # Dashboard MVP
 
-**Resume here → [M2.5.5 · Phone verification pending](02-device-check.md) · [M1 phone check pending](01-account.md#m17-review)**
+**Resume here → [M3.2 · Transfers](03-accounts.md) · [M2.5.5 · Phone verification pending](02-device-check.md) · [M1 phone check pending](01-account.md#m17-review)**
 
 These are proposed build steps within phase A. Each ends with a demonstration on a phone. Only expand the next step when work on it begins. Keep its decisions, examples and open question together. After a demo, record the result and move the link above.
 
@@ -8,7 +8,7 @@ These are proposed build steps within phase A. Each ends with a demonstration on
 | --- | --- |
 | M1 · One account | Create an account, record a purchase, correct it and reopen offline. |
 | [M2 · One bank](02-sms.md) | Import a supported SMS once, even if scanned twice. Flag an ambiguous account for review. |
-| M3 · Multiple accounts | Show dated balances and a combined total. Move money between accounts without counting it as spending. |
+| [M3 · Multiple accounts](03-accounts.md) | Show dated balances and a combined total. Move money between accounts without counting it as spending. |
 | Installment comparison | Enter a cash price, down payment, installments and an assumed inflation rate. Compare the real cost of both options. Independent of SMS, so it may move ahead of M3. |
 | M4 · History | Find a purchase and its account. Reconcile a balance and inspect the adjustment history. |
 | M5 · Categories | Create a category, label a purchase from a notification and review skipped purchases at home. |

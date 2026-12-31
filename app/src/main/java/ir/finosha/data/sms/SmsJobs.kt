@@ -6,7 +6,6 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.os.PersistableBundle
 import android.provider.Telephony
 import dagger.hilt.android.AndroidEntryPoint
 import ir.finosha.data.local.FinanceDatabase
@@ -16,32 +15,31 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** M2 has one active account. Content triggers are one-shot and do not survive reboot. */
+/** One shared watch covers all opted-in accounts. Content triggers are one-shot and do not survive reboot. */
 internal object SmsJobs {
     const val WATCH = 251
     private const val REPAIR = 252
     private fun scheduler(context: Context) = requireNotNull(context.getSystemService(JobScheduler::class.java))
-    private fun builder(context: Context, job: Int, account: String) =
+    private fun builder(context: Context, job: Int) =
         JobInfo.Builder(job, ComponentName(context, SmsInboxJob::class.java))
-            .setExtras(PersistableBundle().apply { putString("account", account) })
 
-    fun watch(context: Context, id: String): Boolean {
+    fun watch(context: Context): Boolean {
         val trigger = JobInfo.TriggerContentUri(Telephony.Sms.CONTENT_URI,
             JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS)
-        val job = builder(context, WATCH, id).addTriggerContentUri(trigger)
+        val job = builder(context, WATCH).addTriggerContentUri(trigger)
             .setTriggerContentUpdateDelay(1500).setTriggerContentMaxDelay(8000).build()
         return scheduler(context).schedule(job) == JobScheduler.RESULT_SUCCESS
     }
 
-    fun enable(context: Context, id: String): Boolean = try {
-        val periodic = builder(context, REPAIR, id).setPeriodic(15 * 60_000L).setPersisted(true).build()
-        scheduler(context).schedule(periodic) == JobScheduler.RESULT_SUCCESS && watch(context, id)
+    fun enable(context: Context): Boolean = try {
+        val periodic = builder(context, REPAIR).setPeriodic(15 * 60_000L).setPersisted(true).build()
+        scheduler(context).schedule(periodic) == JobScheduler.RESULT_SUCCESS && watch(context)
     } catch (_: RuntimeException) {
         false
     }
 
-    fun repair(context: Context, id: String) {
-        if (scheduler(context).getPendingJob(WATCH) == null) watch(context, id)
+    fun repair(context: Context) {
+        if (scheduler(context).getPendingJob(WATCH) == null) watch(context)
     }
 
     fun cancel(context: Context) {
@@ -59,19 +57,25 @@ class SmsInboxJob : JobService() {
     private val lock = Mutex()
 
     override fun onStartJob(params: JobParameters): Boolean {
-        val id = params.extras.getString("account") ?: return false
         running[params.jobId] = scope.launch {
             var rearm = false
             try {
                 lock.withLock {
                     val store = SmsSources(applicationContext)
-                    val live = store.window(id) ?: return@withLock
                     if (!store.allowed()) return@withLock
-                    val account = database.ledgerDao().account(id)?.toDomain() ?: return@withLock
-                    val source = store.binding(account) ?: return@withLock
-                    rearm = true
-                    store.scan(account, source, importer, live)
-                    rearm = store.window(id) != null && store.allowed()
+                    for (id in store.liveIds()) {
+                        try {
+                            val live = store.window(id) ?: continue
+                            val account = database.ledgerDao().account(id)?.toDomain() ?: continue
+                            val source = store.binding(account) ?: continue
+                            store.scan(account, source, importer, live)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Leave this account's checkpoint untouched and continue with others.
+                        }
+                    }
+                    rearm = store.liveIds().isNotEmpty() && store.allowed()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -83,8 +87,8 @@ class SmsInboxJob : JobService() {
                     running.remove(params.jobId)
                     jobFinished(params, false)
                     if (rearm) runCatching {
-                        if (params.jobId == SmsJobs.WATCH) SmsJobs.watch(this@SmsInboxJob, id)
-                        else SmsJobs.repair(this@SmsInboxJob, id)
+                        if (params.jobId == SmsJobs.WATCH) SmsJobs.watch(this@SmsInboxJob)
+                        else SmsJobs.repair(this@SmsInboxJob)
                     }
                 }
             }

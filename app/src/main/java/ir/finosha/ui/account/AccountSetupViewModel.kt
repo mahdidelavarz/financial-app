@@ -75,9 +75,10 @@ sealed interface SetupState {
     sealed interface Pending : SetupState
     data object Loading : Pending
     data object ReadError : Pending
-    data class Ready(val snapshot: AccountLedger) : SetupState
+    data class Ready(val snapshot: AccountLedger, val portfolio: Portfolio) : SetupState
     data class Form(
         val draft: AccountDraft = AccountDraft.now(),
+        val newId: String? = null,
         val error: String? = null,
         val saving: Boolean = false,
         val confirm: Account? = null,
@@ -91,22 +92,47 @@ class AccountSetupViewModel @Inject constructor(private val repository: LedgerRe
 
     private var observation: Job? = null
 
+    private var portfolio = Portfolio(emptyList())
+    private var selectedId = FIRST_ACCOUNT_ID
+
     init { load() }
+
+    private fun ready(): SetupState {
+        val snapshot = portfolio.ledgers.find { it.account.id == selectedId }
+            ?: portfolio.ledgers.firstOrNull() ?: return SetupState.Form()
+        return SetupState.Ready(snapshot, portfolio)
+    }
+
+    fun select(id: String) {
+        if (mutable.value !is SetupState.Ready || portfolio.accounts.none { it.account.id == id }) return
+        selectedId = id
+        mutable.value = ready()
+    }
+
+    fun addAccount() {
+        if (mutable.value is SetupState.Ready) {
+            mutable.value = SetupState.Form(newId = java.util.UUID.randomUUID().toString())
+        }
+    }
+
+    fun cancelAdd() {
+        val form = mutable.value as? SetupState.Form ?: return
+        if (form.newId != null && !form.saving && form.confirm == null) mutable.value = ready()
+    }
 
     fun load() {
         observation?.cancel()
         mutable.value = SetupState.Loading
         observation = viewModelScope.launch {
             try {
-                // M1.4 and M1.5 share the same stable first-account key.
-                repository.observeLedger(FIRST_ACCOUNT_ID).collect { snapshot ->
-                    mutable.update { previous ->
-                        when {
-                            snapshot != null -> SetupState.Ready(snapshot)
-                            previous is SetupState.Form -> previous
-                            else -> SetupState.Form()
-                        }
-                    }
+                repository.observePortfolio().collect { latest ->
+                    portfolio = latest
+                    val form = mutable.value as? SetupState.Form
+                    if (form?.newId != null) {
+                        if (latest.accounts.none { it.account.id == form.newId }) return@collect
+                        selectedId = form.newId
+                    } else if (form != null && latest.accounts.isEmpty()) return@collect
+                    mutable.value = ready()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -131,7 +157,13 @@ class AccountSetupViewModel @Inject constructor(private val repository: LedgerRe
             mutable.value = form.copy(error = result.message)
             return
         }
-        val account = (result as Validation.Valid).account
+        val account = (result as Validation.Valid).account.copy(id = form.newId ?: FIRST_ACCOUNT_ID)
+        if (form.newId != null && portfolio.accounts.any {
+                it.account.name.equals(account.name, ignoreCase = true) && it.account.bank == account.bank
+            }) {
+            mutable.value = form.copy(error = "برای تفکیک حساب‌های این بانک، نام دیگری انتخاب کنید")
+            return
+        }
         if (account.opening.balance < Rial.ZERO) {
             mutable.value = form.copy(confirm = account)
             return

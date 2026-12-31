@@ -8,6 +8,12 @@ import org.json.JSONObject
 
 @Dao
 abstract class LedgerDao {
+    @Query("SELECT * FROM accounts ORDER BY rowid")
+    abstract suspend fun accountRows(): List<AccountRow>
+
+    @Query("SELECT * FROM entries ORDER BY rowid")
+    abstract suspend fun allEntries(): List<EntryRow>
+
     @Query("SELECT * FROM accounts ORDER BY id")
     abstract fun accounts(): Flow<List<AccountRow>>
 

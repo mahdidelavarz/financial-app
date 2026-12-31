@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import ir.finosha.data.local.AccountRow
 import ir.finosha.data.local.FinanceDatabase
 import ir.finosha.domain.Account
+import ir.finosha.domain.Portfolio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import ir.finosha.domain.AccountLedger
 import ir.finosha.domain.LedgerChange
 import ir.finosha.domain.LedgerRepository
@@ -18,6 +21,16 @@ class RoomLedgerRepository @Inject constructor(
     private val database: FinanceDatabase,
 ) : LedgerRepository {
     private val dao = database.ledgerDao()
+
+    override fun observePortfolio(): Flow<Portfolio> =
+        database.invalidationTracker.createFlow("accounts", "entries").map {
+            database.withTransaction {
+                dao.accountRows() to dao.allEntries()
+            }
+        }.map { (accounts, entries) ->
+            val grouped = entries.groupBy({ it.accountId }, { it.toEntry() })
+            accounts.map { AccountLedger(it.toDomain(), grouped[it.id].orEmpty()) }
+        }.distinctUntilChanged().map(::Portfolio).flowOn(Dispatchers.Default)
 
     override fun observeAccounts(): Flow<List<Account>> =
         dao.accounts().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged()

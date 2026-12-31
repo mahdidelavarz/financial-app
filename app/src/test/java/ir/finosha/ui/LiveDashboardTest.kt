@@ -241,4 +241,44 @@ class LiveDashboardTest {
             Assert.assertTrue(dao.ledger("primary").entries.all { it.isActive })
         }
     }
+
+    @Test fun addAccountAndSwitchWithoutMixingEntries() {
+        startAccount()
+        click("accounts")
+        click("add-account")
+        awaitText("افزودن حساب")
+        fun input(tag: String, value: String) {
+            compose.onNodeWithTag(tag).performScrollTo().performTextReplacement(value)
+        }
+        input("name", "پس‌انداز")
+        input("bank", "ملت")
+        input("amount", "2500")
+        compose.onNodeWithTag("save").performScrollTo().performClick()
+        awaitText("۱۲٬۵۰۰")
+        compose.onNodeWithText("پس‌انداز").assertExists()
+        val other = runBlocking {
+            database.ledgerDao().accountRows().single { it.id != "primary" }
+        }
+        val expense = Entry("test", EntryType.EXPENSE, Rial(-5000), other.openedAt, "تست دوم")
+        runBlocking { repository.commit(other.id, LedgerChange.Add(expense)) }
+        awaitText("۱۲٬۰۰۰")
+        val list = compose.onNodeWithTag("account-ledger")
+        list.performScrollToNode(hasText("تست دوم"))
+        compose.onNodeWithText("تست دوم").assertIsDisplayed()
+        list.performScrollToIndex(0)
+        click("accounts")
+        click("account-primary")
+        awaitText("خانه")
+        list.performScrollToNode(hasTestTag("empty-ledger"))
+        compose.onNodeWithText("تست دوم").assertDoesNotExist()
+        compose.onNodeWithTag("empty-ledger").assertExists()
+        list.performScrollToIndex(0)
+        compose.onNodeWithContentDescription("پنهان کردن مانده").performClick()
+        compose.onNodeWithText("۱۲٬۰۰۰", substring = true).assertDoesNotExist()
+        runBlocking {
+            Assert.assertTrue(database.ledgerDao().entries("primary").isEmpty())
+            Assert.assertEquals(1, database.ledgerDao().history("primary").size)
+            Assert.assertEquals(2, database.ledgerDao().history(other.id).size)
+        }
+    }
 }

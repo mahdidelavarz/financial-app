@@ -24,6 +24,8 @@ sealed interface WriteResult {
 }
 
 interface LedgerRepository {
+    fun observePortfolio(): Flow<Portfolio>
+
     fun observeAccounts(): Flow<List<Account>>
 
     /** Null until the account exists. Includes deleted entries for restoration. */

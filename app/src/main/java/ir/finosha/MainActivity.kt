@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                 App(current, onThemeChange = { scope.launch { themeStore.save(it) } }) { openThemes ->
                     when (val screen = state) {
                         is SetupState.Pending -> AccountSetupScreen(
-                            screen, setup::edit, setup::submit, setup::confirm, setup::load, openThemes,
+                            screen, setup::edit, setup::submit, setup::confirm, setup::load, openThemes, setup::cancelAdd,
                         )
                         is SetupState.Ready -> {
                             val account = screen.snapshot.account
@@ -68,6 +68,8 @@ class MainActivity : ComponentActivity() {
                                 SmsSourceSheet(screen.snapshot, importer) { choosingSource = false }
                             }
                             HomeScreen(account.name, account.bank, screen.snapshot.ledger, openThemes,
+                                portfolio = screen.portfolio, selectedId = account.id,
+                                selectAccount = setup::select, addAccount = setup::addAccount,
                                 onSmsSource = { choosingSource = true },
                                 onEntry = { entry, unit -> editor.open(EntryDraft.start(account, unit, entry)) },
                                 onOpening = { unit -> editor.open(EntryDraft.start(account, unit, opening = true)) },

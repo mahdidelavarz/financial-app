@@ -31,6 +31,8 @@ import kotlinx.coroutines.withContext
 
 private val Context.sources by preferencesDataStore("sms_sources")
 
+internal class SourceConflict : IllegalStateException()
+
 internal class SmsSources(private val context: Context) {
     private fun senderKey(id: String) = stringPreferencesKey("mehr_sender_$id")
 
@@ -52,6 +54,13 @@ internal class SmsSources(private val context: Context) {
 
     suspend fun window(id: String) = context.sources.data.first().window(id)
 
+    suspend fun liveIds(): List<String> = context.sources.data.first().asMap().keys
+        .map { it.name }.filter { it.startsWith("live_start_") }.map { it.removePrefix("live_start_") }
+
+    private suspend fun cancelIfIdle() {
+        if (liveIds().isEmpty()) SmsJobs.cancel(context)
+    }
+
     suspend fun setLive(account: Account, expected: MehrBinding, enabled: Boolean) {
         context.sources.edit {
             if (enabled) {
@@ -63,11 +72,11 @@ internal class SmsSources(private val context: Context) {
             it.remove(checkpointKey(account.id))
         }
         if (enabled) {
-            if (!SmsJobs.enable(context, account.id)) {
+            if (!SmsJobs.enable(context)) {
                 setLive(account, expected, false)
                 throw IOException()
             }
-        } else SmsJobs.cancel(context)
+        } else cancelIfIdle()
     }
 
     fun allowed() = context.checkSelfPermission(Manifest.permission.READ_SMS) ==
@@ -78,12 +87,18 @@ internal class SmsSources(private val context: Context) {
         require(sample.match(account) != SourceSample.Match.MISMATCH)
         context.sources.edit {
             if (!allowed()) throw SecurityException()
+            val conflict = it.asMap().any { (key, sender) ->
+                val other = key.name.removePrefix("mehr_sender_")
+                key.name.startsWith("mehr_sender_") && other != account.id && sender == sample.sender &&
+                    (it[suffixKey(other)] == null || it[suffixKey(other)] == sample.candidate.accountSuffix)
+            }
+            if (conflict) throw SourceConflict()
             it.remove(startKey(account.id))
             it.remove(checkpointKey(account.id))
             it[senderKey(account.id)] = sample.sender
             it[suffixKey(account.id)] = sample.candidate.accountSuffix
         }
-        SmsJobs.cancel(context)
+        cancelIfIdle()
     }
 
     suspend fun disconnect(id: String) {
@@ -93,7 +108,7 @@ internal class SmsSources(private val context: Context) {
             it.remove(senderKey(id))
             it.remove(suffixKey(id))
         }
-        SmsJobs.cancel(context)
+        cancelIfIdle()
     }
 
     // Only the confirmed address is queried. Drop unrelated bodies, including OTPs,

@@ -64,6 +64,8 @@ internal fun SmsSourceSheet(snapshot: AccountLedger, importer: MehrImporter, clo
                 block()
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: ir.finosha.data.sms.SourceConflict) {
+                error = "این فرستنده با همین ارقام یا بدون مشخصات کافی به حساب دیگری متصل است. اتصال قبلی را بررسی کنید."
             } catch (_: SecurityException) {
                 unavailable()
             } catch (_: Exception) {

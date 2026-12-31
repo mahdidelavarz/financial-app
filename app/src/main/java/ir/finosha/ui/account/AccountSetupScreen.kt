@@ -29,8 +29,11 @@ fun AccountSetupScreen(
     confirm: (SetupState.Form) -> Unit,
     retry: () -> Unit,
     chooseTheme: () -> Unit,
+    cancelAdd: () -> Unit = {},
 ) {
     val colors = AppTheme.colors
+    val adding = state is SetupState.Form && state.newId != null
+    androidx.activity.compose.BackHandler(enabled = adding) { cancelAdd() }
     Column(
         Modifier.fillMaxSize().background(colors.canvas).systemBarsPadding().imePadding()
             .verticalScroll(rememberScrollState()).padding(20.dp),
@@ -38,6 +41,9 @@ fun AccountSetupScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("فینوشا", Modifier.weight(1f), color = colors.text, style = MaterialTheme.typography.titleLarge)
+            if (adding) TextButton(cancelAdd, enabled = state is SetupState.Form && !state.saving) {
+                Text("انصراف")
+            }
             TextButton(chooseTheme) { Text("رنگ برنامه") }
         }
         when (state) {
@@ -56,7 +62,7 @@ private fun AccountForm(form: SetupState.Form, edit: (AccountDraft?) -> Unit, su
     val d = form.draft
     val colors = AppTheme.colors
     var extra by rememberSaveable { mutableStateOf(false) }
-    Text("اولین حساب بانکی", color = colors.text, style = MaterialTheme.typography.titleLarge)
+    Text(if (form.newId == null) "اولین حساب بانکی" else "افزودن حساب", color = colors.text, style = MaterialTheme.typography.titleLarge)
     Text("موجودی حساب را در تاریخ و ساعت انتخابی وارد کنید. ثبت تراکنش از همان لحظه شروع می‌شود.",
         color = colors.textMuted, style = MaterialTheme.typography.bodyMedium)
 
